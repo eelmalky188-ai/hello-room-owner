@@ -107,6 +107,11 @@
   <section id="panel" class="hide">
 
     <div class="card">
+      <h2><span class="dot"></span> دفعات معلقة <span id="pendingCount" class="badge b-amber hide">0</span></h2>
+      <div id="pending"></div>
+    </div>
+
+    <div class="card">
       <h2><span class="dot"></span> البيوت</h2>
       <div class="row" style="margin-bottom:10px">
         <button id="refresh" class="soft">تحديث</button>
@@ -121,7 +126,7 @@
         <summary>إعدادات الأسعار ورقم الدفع</summary>
         <div class="grid" style="margin-top:10px">
           <div>
-            <label>رقم الدفع (فودافون كاش / إنستاباي)</label>
+            <label>رقم الدفع (فودافون كاش)</label>
             <input id="pay_number" inputmode="tel" placeholder="01xxxxxxxxx">
           </div>
           <div>
@@ -243,6 +248,7 @@
       say('err', 'الإيميل ' + email + ' مش إيميل المالك. السيرفر هيرفض أي إجراء.');
     }
     loadAll();
+    watchLive();
   }
 
   $('sendLink').onclick = async function(){
@@ -264,6 +270,71 @@
   $('logout').onclick = async function(){ await sb.auth.signOut(); location.reload(); };
 
   // ---------- data ----------
+  var totals = {};
+
+  async function loadTotals(){
+    try {
+      var t = await rpc('owner_payments_total');
+      totals = (t && typeof t === 'object') ? t : {};
+    } catch(e){ totals = {}; }
+  }
+
+  async function loadPending(){
+    var box = $('pending');
+    try {
+      var list = await rpc('owner_pending_payments');
+      if (!Array.isArray(list) || !list.length) {
+        box.innerHTML = '<p class="muted">مفيش دفعات مستنية.</p>';
+        $('pendingCount').classList.add('hide');
+        return;
+      }
+      $('pendingCount').classList.remove('hide');
+      $('pendingCount').textContent = list.length;
+      box.innerHTML = list.map(function(p){
+        return '<div class="home" style="margin-bottom:10px">' +
+          '<div class="nm">' + esc(p.room_name || p.room_id) + ' · ' + esc(p.reference) + '</div>' +
+          '<div class="em">' + esc(p.admin_email || '—') + ' · من: ' + esc(p.sender_phone || '—') + (p.txn_ref ? ' · عملية: ' + esc(p.txn_ref) : '') + '</div>' +
+          (p.receipt_path ? '<img data-img="' + esc(p.id) + '" alt="صورة التحويل" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line);margin:8px 0;cursor:zoom-in" onclick="window.open(this.src)">' : '<div class="muted">مفيش صورة تحويل</div>') +
+          '<div class="stats"><div>المبلغ: <b>' + esc(p.amount) + ' جنيه</b></div>' +
+          '<div>المدة: <b>' + esc(p.months) + ' شهر</b></div></div>' +
+          '<div class="acts">' +
+            '<button class="soft" data-p="ok" data-id="' + esc(p.id) + '">تأكيد الدفع</button>' +
+            '<button class="warn" data-p="no" data-id="' + esc(p.id) + '">رفض</button>' +
+          '</div></div>';
+      }).join('');
+      list.forEach(function(p){
+        if (!p.receipt_path) return;
+        sb.storage.from('receipts').createSignedUrl(p.receipt_path, 900).then(function(r){
+          var img = document.querySelector('[data-img="' + p.id + '"]');
+          if (img && r && r.data && r.data.signedUrl) img.src = r.data.signedUrl;
+        }).catch(function(){});
+      });
+    } catch(e){
+      box.innerHTML = '<p class="muted">مش قادر أجيب الدفعات: ' + esc(e.message || e) + '</p>';
+    }
+  }
+
+  $('pending').addEventListener('click', async function(ev){
+    var b = ev.target.closest('button[data-p]');
+    if (!b) return;
+    var id = b.getAttribute('data-id');
+    b.disabled = true;
+    try {
+      if (b.getAttribute('data-p') === 'ok') {
+        if (!confirm('تأكيد إن الفلوس وصلت؟ هيتم إضافة الرصيد وتفعيل الاشتراك.')) { b.disabled = false; return; }
+        var r = await rpc('owner_payment_confirm', { p_id: id });
+        say(r && r.already ? 'ok' : 'ok', r && r.already ? 'الدفعة كانت متأكدة قبل كده.' : 'تم التأكيد والتفعيل.');
+      } else {
+        var reason = prompt('سبب الرفض:', 'لم يصل التحويل');
+        if (reason === null) { b.disabled = false; return; }
+        await rpc('owner_payment_reject', { p_id: id, p_reason: reason });
+        say('ok', 'تم رفض الدفعة.');
+      }
+      await loadPending(); await loadTotals(); await loadHomes();
+    } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+    finally { b.disabled = false; }
+  });
+
   async function loadHomes(){
     var list = await rpc('owner_rooms');
     if (!Array.isArray(list)) list = [];
@@ -284,7 +355,9 @@
           '<div>الحالة: <b>' + esc(h.state || '—') + '</b></div>' +
           '<div>باقي: <b>' + (h.days_left == null ? '—' : esc(h.days_left) + ' يوم') + '</b></div>' +
           '<div>مدفوع حتى: <b>' + dateShort(h.paid_until) + '</b></div>' +
-          '<div>الأجهزة: <b>' + esc(h.active_phones || 0) + ' / ' + esc(h.phones || 0) + ' من ' + esc(h.max_phones || 6) + '</b></div>' +
+          '<div>الأجهزة: <b>' + esc(h.active_phones || 0) + ' / ' + esc(h.phones || 0) + ' من ' + esc(h.max_phones || 7) + '</b></div>' +
+          '<div>الباقة: <b>' + esc(h.plan || '—') + ' · ' + esc(h.plan_devices || 0) + ' + الأدمن</b></div>' +
+          '<div>المدفوع: <b>' + esc(totals[h.id] ? totals[h.id].paid_total : 0) + ' جنيه</b></div>' +
           '<div>الاستهلاك: <b>' + esc(h.used_gb || 0) + ' جيجا</b></div>' +
           '<div>اتعمل: <b>' + dateShort(h.created_at) + '</b></div>' +
         '</div>' +
@@ -296,7 +369,12 @@
           (h.exempt
             ? '<button class="ghost" data-a="unexempt" data-id="' + esc(h.id) + '">إلغاء الإعفاء</button>'
             : '<button class="ghost" data-a="exempt" data-id="' + esc(h.id) + '">إعفاء / VIP</button>') +
-          '<button class="ghost" data-a="set_max_phones" data-id="' + esc(h.id) + '">أقصى أجهزة</button>' +
+          '<button class="ghost" data-a="plan_basic" data-id="' + esc(h.id) + '">أساسي</button>' +
+          '<button class="ghost" data-a="plan_family" data-id="' + esc(h.id) + '">عائلي</button>' +
+          '<button class="ghost" data-a="plan_pro" data-id="' + esc(h.id) + '">برو</button>' +
+          '<button class="soft" data-a="wallet" data-id="' + esc(h.id) + '">شحن رصيد</button>' +
+          '<button class="ghost" data-a="ledger" data-id="' + esc(h.id) + '">السجل</button>' +
+          '<button class="warn" data-a="delete" data-id="' + esc(h.id) + '">حذف البيت</button>' +
         '</div>';
       wrap.appendChild(d);
     });
@@ -335,7 +413,9 @@
 
   async function loadAll(){
     clearMsg();
+    await loadTotals();
     try { await loadHomes(); } catch(e){ say('err', 'مش قادر أجيب البيوت: ' + (e.message || e)); }
+    await loadPending();
     await loadSettings();
     await loadCoupons();
   }
@@ -364,6 +444,65 @@
       label = 'إلغاء الإعفاء';
     } else if (a === 'resume') {
       label = 'استئناف';
+    } else if (a.indexOf('plan_') === 0) {
+      var plan = a.substring(5);
+      if (!confirm('تحويل البيت لباقة ' + plan + '؟ الحد هيتغير معاها.')) return;
+      b.disabled = true;
+      try {
+        var rp = await rpc('owner_set_plan', { p_room: id, p_plan: plan });
+        if (rp && rp.ok === false) say('err', 'السيرفر رفض: ' + (rp.error || ''));
+        else say('ok', 'الباقة اتغيرت لـ ' + plan + ' · الحد ' + (rp ? rp.max_phones : ''));
+        await loadHomes();
+      } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+      finally { b.disabled = false; }
+      return;
+    } else if (a === 'wallet') {
+      var amount = prompt('المبلغ اللي هيتضاف لرصيد البيت (جنيه):', '50');
+      if (amount === null) return;
+      var note = prompt('ملاحظة (اختياري):', 'شحن يدوي') || '';
+      b.disabled = true;
+      try {
+        var rw = await rpc('owner_wallet_add', { p_room: id, p_amount: parseFloat(amount), p_note: note });
+        if (rw && rw.ok === false) say('err', 'السيرفر رفض: ' + (rw.error || ''));
+        else say('ok', 'الرصيد بقى ' + (rw ? rw.balance : '') + ' جنيه');
+        await loadHomes();
+      } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+      finally { b.disabled = false; }
+      return;
+    } else if (a === 'ledger') {
+      b.disabled = true;
+      try {
+        var rows = await rpc('owner_room_ledger', { p_room: id });
+        var html = (rows && rows.length)
+          ? '<table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الرصيد</th><th>السبب</th></tr></thead><tbody>' +
+            rows.map(function(r){ return '<tr><td>' + dateShort(r.created_at) + '</td><td>' + esc(r.delta) + '</td><td>' + esc(r.balance_after) + '</td><td>' + esc(r.reason) + '</td></tr>'; }).join('') +
+            '</tbody></table>'
+          : '<p class="muted">مفيش حركات.</p>';
+        var box = document.createElement('div');
+        box.className = 'card';
+        box.innerHTML = '<h2><span class="dot"></span> سجل البيت</h2>' + html;
+        var host = $('homes').parentNode;
+        var old = document.getElementById('ledgerBox');
+        if (old) old.remove();
+        box.id = 'ledgerBox';
+        host.insertBefore(box, $('homes'));
+        box.scrollIntoView({behavior:'smooth', block:'center'});
+      } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+      finally { b.disabled = false; }
+      return;
+    } else if (a === 'delete') {
+      var typed = prompt('حذف البيت نهائيًا مع كل أجهزته ودفعاته. اكتب الـ id كامل للتأكيد:\n' + id);
+      if (typed === null) return;
+      if (!confirm('تأكيد أخير: حذف البيت؟')) return;
+      b.disabled = true;
+      try {
+        var rd = await rpc('owner_delete_room', { p_room: id, p_confirm: typed });
+        if (rd && rd.ok === false) say('err', 'مرفوض: ' + (rd.error || ''));
+        else say('ok', 'تم حذف البيت.');
+        await loadHomes();
+      } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+      finally { b.disabled = false; }
+      return;
     } else if (a === 'set_max_phones') {
       var p = prompt('أقصى عدد أجهزة (1 - 6):', '6');
       if (p === null) return;
@@ -446,6 +585,16 @@
     } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
     finally { b.disabled = false; }
   });
+
+  // live: any new pending payment or change on the homes shows up without a refresh
+  function watchLive(){
+    try {
+      sb.channel('owner-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, function(){ loadPending(); loadTotals(); loadHomes(); })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms' }, function(){ loadHomes(); })
+        .subscribe();
+    } catch(e) { /* realtime off: the refresh button still works */ }
+  }
 
   boot();
 })();
