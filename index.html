@@ -126,7 +126,7 @@
         <summary>إعدادات الأسعار ورقم الدفع</summary>
         <div class="grid" style="margin-top:10px">
           <div>
-            <label>رقم الدفع (فودافون كاش / إنستاباي)</label>
+            <label>رقم الدفع (فودافون كاش)</label>
             <input id="pay_number" inputmode="tel" placeholder="01xxxxxxxxx">
           </div>
           <div>
@@ -293,7 +293,8 @@
       box.innerHTML = list.map(function(p){
         return '<div class="home" style="margin-bottom:10px">' +
           '<div class="nm">' + esc(p.room_name || p.room_id) + ' · ' + esc(p.reference) + '</div>' +
-          '<div class="em">' + esc(p.admin_email || '—') + ' · ' + esc(p.txn_ref || '') + '</div>' +
+          '<div class="em">' + esc(p.admin_email || '—') + ' · من: ' + esc(p.sender_phone || '—') + (p.txn_ref ? ' · عملية: ' + esc(p.txn_ref) : '') + '</div>' +
+          (p.receipt_path ? '<img data-img="' + esc(p.id) + '" alt="صورة التحويل" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line);margin:8px 0;cursor:zoom-in" onclick="window.open(this.src)">' : '<div class="muted">مفيش صورة تحويل</div>') +
           '<div class="stats"><div>المبلغ: <b>' + esc(p.amount) + ' جنيه</b></div>' +
           '<div>المدة: <b>' + esc(p.months) + ' شهر</b></div></div>' +
           '<div class="acts">' +
@@ -301,6 +302,13 @@
             '<button class="warn" data-p="no" data-id="' + esc(p.id) + '">رفض</button>' +
           '</div></div>';
       }).join('');
+      list.forEach(function(p){
+        if (!p.receipt_path) return;
+        sb.storage.from('receipts').createSignedUrl(p.receipt_path, 900).then(function(r){
+          var img = document.querySelector('[data-img="' + p.id + '"]');
+          if (img && r && r.data && r.data.signedUrl) img.src = r.data.signedUrl;
+        }).catch(function(){});
+      });
     } catch(e){
       box.innerHTML = '<p class="muted">مش قادر أجيب الدفعات: ' + esc(e.message || e) + '</p>';
     }
