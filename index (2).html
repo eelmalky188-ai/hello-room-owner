@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة مالك Hello Room</title>
+<style>
+  :root{
+    --bg:#f6f8f7; --card:#ffffff; --ink:#0f1b16; --muted:#63736c;
+    --line:#e2e8e5; --green:#0f7a4d; --green-soft:#e6f4ee;
+    --red:#b3261e; --red-soft:#fdecea; --amber:#8a5a00; --amber-soft:#fff4d6;
+    --blue:#1a56db; --blue-soft:#e8effd;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;font-size:15px;line-height:1.6}
+  a{color:var(--green)}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 14px 60px}
+  header.top{display:flex;align-items:center;gap:10px;padding:6px 2px 16px;flex-wrap:wrap}
+  .logo{width:38px;height:38px;border-radius:12px;background:var(--green);color:#fff;
+    display:grid;place-items:center;font-weight:700;font-size:18px}
+  .titles h1{font-size:19px;margin:0;font-weight:700}
+  .titles p{margin:0;color:var(--muted);font-size:12.5px}
+  .spacer{flex:1}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(16,24,20,.04)}
+  .card h2{font-size:15px;margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+  input,select,button,textarea{font:inherit;font-family:inherit}
+  input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
+    border-radius:12px;background:#fbfdfc;color:var(--ink);outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--green);background:#fff}
+  button{cursor:pointer;border:1px solid transparent;border-radius:12px;padding:11px 14px;
+    font-weight:600;background:var(--green);color:#fff;transition:.15s}
+  button:hover{filter:brightness(.96)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+  button.warn{background:var(--red-soft);color:var(--red);border-color:#f6d3d0}
+  button.soft{background:var(--green-soft);color:var(--green);border-color:#cfe9de}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>*{flex:0 0 auto}
+  .grow{flex:1 1 160px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+  .home{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+  .home .nm{font-weight:700;font-size:15px;margin-bottom:2px}
+  .home .em{color:var(--muted);font-size:12px;word-break:break-all;margin-bottom:10px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  .stats b{color:var(--ink);font-weight:600}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;margin:0 0 8px 4px}
+  .b-green{background:var(--green-soft);color:var(--green)}
+  .b-amber{background:var(--amber-soft);color:var(--amber)}
+  .b-red{background:var(--red-soft);color:var(--red)}
+  .b-blue{background:var(--blue-soft);color:var(--blue)}
+  .b-gray{background:#eef1f0;color:var(--muted)}
+  .acts{display:flex;flex-wrap:wrap;gap:6px;border-top:1px dashed var(--line);padding-top:10px}
+  .acts button{padding:8px 10px;font-size:12.5px;border-radius:10px}
+  .msg{padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:12px;display:none}
+  .msg.show{display:block}
+  .msg.ok{background:var(--green-soft);color:#0b5c3a}
+  .msg.err{background:var(--red-soft);color:var(--red)}
+  .msg.info{background:var(--blue-soft);color:#14377a}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:17px;letter-spacing:1px;
+    background:#f2f6f4;border:1px dashed var(--line);border-radius:10px;padding:10px;
+    text-align:center;margin-top:10px;user-select:all}
+  .center{max-width:420px;margin:8vh auto}
+  .muted{color:var(--muted);font-size:12.5px}
+  .pill{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted)}
+  details summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--muted);font-weight:600}
+  .hide{display:none!important}
+  @media (max-width:520px){ .wrap{padding:12px 10px 50px} .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo">HR</div>
+    <div class="titles">
+      <h1>لوحة مالك Hello Room</h1>
+      <p>إدارة البيوت والاشتراكات والأكواد</p>
+    </div>
+    <div class="spacer"></div>
+    <span id="who" class="pill hide"></span>
+    <button id="logout" class="ghost hide" style="padding:8px 12px;font-size:13px">خروج</button>
+  </header>
+
+  <div id="msg" class="msg"></div>
+
+  <!-- تسجيل الدخول -->
+  <section id="login" class="card center">
+    <h2><span class="dot"></span> دخول المالك</h2>
+    <p class="muted" style="margin-top:-2px">هنبعت رابط دخول على إيميلك، افتحه من نفس الجهاز وهتدخل.</p>
+    <label for="email">الإيميل</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="owner@example.com" value="">
+    <div style="height:12px"></div>
+    <button id="sendLink" style="width:100%">ابعتلي رابط الدخول</button>
+  </section>
+
+  <!-- اللوحة -->
+  <section id="panel" class="hide">
+
+    <div class="card">
+      <h2><span class="dot"></span> البيوت</h2>
+      <div class="row" style="margin-bottom:10px">
+        <button id="refresh" class="soft">تحديث</button>
+        <span id="summary" class="muted" style="align-self:center"></span>
+      </div>
+      <div id="homes" class="grid"></div>
+      <p id="empty" class="muted hide" style="text-align:center;padding:18px 0">مفيش بيوت مسجّلة لحد الآن.</p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>إعدادات الأسعار ورقم الدفع</summary>
+        <div class="grid" style="margin-top:10px">
+          <div>
+            <label>رقم الدفع (فودافون كاش / إنستاباي)</label>
+            <input id="pay_number" inputmode="tel" placeholder="01xxxxxxxxx">
+          </div>
+          <div>
+            <label>سعر شهر</label><input id="price_1" inputmode="numeric">
+          </div>
+          <div><label>سعر شهرين</label><input id="price_2" inputmode="numeric"></div>
+          <div><label>سعر 3 شهور</label><input id="price_3" inputmode="numeric"></div>
+          <div><label>سعر 4 شهور</label><input id="price_4" inputmode="numeric"></div>
+          <div><label>سعر 5 شهور</label><input id="price_5" inputmode="numeric"></div>
+          <div><label>سعر 6 شهور</label><input id="price_6" inputmode="numeric"></div>
+        </div>
+        <div style="height:12px"></div>
+        <button id="saveSettings">حفظ الإعدادات</button>
+        <p class="muted">التغيير هنا بيظهر في شاشة الاشتراك في التطبيق على طول.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span> كود تفعيل</h2>
+      <div class="row">
+        <div class="grow"><label>عدد الشهور</label><input id="codeMonths" inputmode="numeric" value="1"></div>
+        <div class="grow"><label>ملاحظة (اختياري)</label><input id="codeNote" placeholder="مثال: عميل فيصل"></div>
+        <div style="align-self:flex-end"><button id="makeCode">اعمل كود</button></div>
+      </div>
+      <div id="codeOut" class="code hide"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>كوبونات الخصم</summary>
+        <div class="row" style="margin-top:10px">
+          <div class="grow"><label>الكود</label><input id="cpCode" placeholder="SAVE20"></div>
+          <div><label>النوع</label>
+            <select id="cpKind"><option value="percent">نسبة %</option><option value="amount">مبلغ ثابت</option></select>
+          </div>
+          <div><label>القيمة</label><input id="cpValue" inputmode="numeric" placeholder="20"></div>
+          <div><label>أقل مدة</label><input id="cpMin" inputmode="numeric" value="1"></div>
+          <div><label>أقصى استخدام</label><input id="cpMax" inputmode="numeric" placeholder="فاضي = مفتوح"></div>
+          <div><label>ينتهي في</label><input id="cpExp" type="date"></div>
+        </div>
+        <div style="height:10px"></div>
+        <button id="saveCoupon">حفظ الكوبون</button>
+        <div id="couponList" style="margin-top:12px"></div>
+      </details>
+    </div>
+
+    <p class="muted" style="text-align:center">كل إجراء بيتكتب على السيرفر فورًا، والحساب لازم يكون مالك في جدول المالكين وإلا السيرفر بيرفض.</p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+(function(){
+  "use strict";
+  var SUPABASE_URL = "https://odevgisxngsbmmaekxgt.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_BJr8H37bZc4XpYun1rZfxw_Micf-D0M";
+  var OWNER_EMAIL  = "eelmalky188@gmail.com";
+
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+
+  var $ = function(id){ return document.getElementById(id); };
+  var msgTimer = null;
+  function say(kind, text){
+    var m = $('msg');
+    m.className = 'msg show ' + kind;
+    m.textContent = text;
+    if (msgTimer) clearTimeout(msgTimer);
+    if (kind === 'ok') msgTimer = setTimeout(function(){ m.className = 'msg'; }, 4000);
+  }
+  function clearMsg(){ $('msg').className = 'msg'; }
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function dateShort(v){
+    if (!v) return '—';
+    try { return new Date(v).toLocaleDateString('ar-EG', {year:'numeric', month:'short', day:'numeric'}); }
+    catch(e){ return String(v).slice(0,10); }
+  }
+  function stateBadge(h){
+    if (h.stopped) return '<span class="badge b-red">موقوف</span>';
+    if (h.exempt) return '<span class="badge b-blue">إعفاء / VIP</span>';
+    var s = h.state || '';
+    if (s === 'locked') return '<span class="badge b-red">مقفول</span>';
+    if (s === 'grace') return '<span class="badge b-amber">مهلة 3 أيام</span>';
+    if (s === 'free') return '<span class="badge b-gray">تجربة مجانية</span>';
+    if (s === 'active') return '<span class="badge b-green">مشترك</span>';
+    return '<span class="badge b-gray">' + esc(s || '—') + '</span>';
+  }
+
+  async function rpc(name, args){
+    var res = await sb.rpc(name, args || {});
+    if (res.error) throw new Error(res.error.message || 'خطأ في السيرفر');
+    return res.data;
+  }
+
+  // ---------- auth ----------
+  async function boot(){
+    var s = await sb.auth.getSession();
+    if (s && s.data && s.data.session) showPanel(s.data.session);
+    else { $('login').classList.remove('hide'); $('panel').classList.add('hide'); }
+    sb.auth.onAuthStateChange(function(_e, session){
+      if (session) showPanel(session); else { $('panel').classList.add('hide'); $('login').classList.remove('hide'); }
+    });
+  }
+
+  function showPanel(session){
+    var email = (session.user && session.user.email) || '';
+    $('login').classList.add('hide');
+    $('panel').classList.remove('hide');
+    $('who').classList.remove('hide');
+    $('who').textContent = email;
+    $('logout').classList.remove('hide');
+    if (email.toLowerCase() !== OWNER_EMAIL) {
+      say('err', 'الإيميل ' + email + ' مش إيميل المالك. السيرفر هيرفض أي إجراء.');
+    }
+    loadAll();
+  }
+
+  $('sendLink').onclick = async function(){
+    var email = ($('email').value || '').trim();
+    if (!email) { say('err', 'اكتب الإيميل الأول.'); return; }
+    this.disabled = true;
+    try {
+      var r = await sb.auth.signInWithOtp({
+        email: email,
+        options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false }
+      });
+      if (r.error) throw r.error;
+      say('ok', 'بعتنا رابط الدخول على ' + email + '. افتح الإيميل من نفس الجهاز.');
+    } catch(e){
+      say('err', 'مقدرناش نبعت الرابط: ' + (e.message || e));
+    } finally { this.disabled = false; }
+  };
+
+  $('logout').onclick = async function(){ await sb.auth.signOut(); location.reload(); };
+
+  // ---------- data ----------
+  async function loadHomes(){
+    var list = await rpc('owner_rooms');
+    if (!Array.isArray(list)) list = [];
+    var wrap = $('homes');
+    wrap.innerHTML = '';
+    $('empty').classList.toggle('hide', list.length > 0);
+    var active = 0, locked = 0;
+    list.forEach(function(h){
+      if (h.state === 'active' || h.exempt) active++;
+      if (h.state === 'locked' || h.stopped) locked++;
+      var d = document.createElement('div');
+      d.className = 'home';
+      d.innerHTML =
+        '<div class="nm">' + esc(h.name || 'بيت بدون اسم') + '</div>' +
+        '<div class="em">' + esc(h.admin_email || '—') + '</div>' +
+        stateBadge(h) +
+        '<div class="stats">' +
+          '<div>الحالة: <b>' + esc(h.state || '—') + '</b></div>' +
+          '<div>باقي: <b>' + (h.days_left == null ? '—' : esc(h.days_left) + ' يوم') + '</b></div>' +
+          '<div>مدفوع حتى: <b>' + dateShort(h.paid_until) + '</b></div>' +
+          '<div>الأجهزة: <b>' + esc(h.active_phones || 0) + ' / ' + esc(h.phones || 0) + ' من ' + esc(h.max_phones || 6) + '</b></div>' +
+          '<div>الاستهلاك: <b>' + esc(h.used_gb || 0) + ' جيجا</b></div>' +
+          '<div>اتعمل: <b>' + dateShort(h.created_at) + '</b></div>' +
+        '</div>' +
+        '<div class="acts">' +
+          '<button class="soft" data-a="activate" data-id="' + esc(h.id) + '">تفعيل / تمديد</button>' +
+          (h.stopped
+            ? '<button class="soft" data-a="resume" data-id="' + esc(h.id) + '">استئناف</button>'
+            : '<button class="warn" data-a="stop" data-id="' + esc(h.id) + '">إيقاف</button>') +
+          (h.exempt
+            ? '<button class="ghost" data-a="unexempt" data-id="' + esc(h.id) + '">إلغاء الإعفاء</button>'
+            : '<button class="ghost" data-a="exempt" data-id="' + esc(h.id) + '">إعفاء / VIP</button>') +
+          '<button class="ghost" data-a="set_max_phones" data-id="' + esc(h.id) + '">أقصى أجهزة</button>' +
+        '</div>';
+      wrap.appendChild(d);
+    });
+    $('summary').textContent = list.length + ' بيت · ' + active + ' نشط · ' + locked + ' موقوف/مقفول';
+  }
+
+  async function loadSettings(){
+    try {
+      var s = await rpc('public_settings');
+      if (!s) return;
+      ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'].forEach(function(k){
+        if (s[k] != null) $(k).value = s[k];
+      });
+    } catch(e){ /* not applied yet */ }
+  }
+
+  async function loadCoupons(){
+    var box = $('couponList');
+    try {
+      var list = await rpc('owner_coupons');
+      if (!Array.isArray(list) || !list.length) { box.innerHTML = '<p class="muted">مفيش كوبونات.</p>'; return; }
+      var rows = list.map(function(c){
+        return '<tr><td><b>' + esc(c.code) + '</b></td><td>' +
+          (c.kind === 'percent' ? esc(c.value) + '%' : esc(c.value) + ' ج') + '</td><td>' +
+          esc(c.used_count) + (c.max_uses == null ? ' / مفتوح' : ' / ' + esc(c.max_uses)) + '</td><td>' +
+          (c.expires_at ? dateShort(c.expires_at) : '—') + '</td><td>' +
+          (c.active ? 'شغال' : 'متوقف') + '</td><td>' +
+          '<button class="ghost" style="padding:4px 8px;font-size:11.5px" data-cp="' + esc(c.code) + '" data-on="' + (c.active ? '0' : '1') + '">' +
+          (c.active ? 'إيقاف' : 'تشغيل') + '</button></td></tr>';
+      }).join('');
+      box.innerHTML = '<table><thead><tr><th>الكود</th><th>الخصم</th><th>استُخدم</th><th>ينتهي</th><th>الحالة</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    } catch(e){
+      box.innerHTML = '<p class="muted">قسم الكوبونات لسه محتاج تنفيذ SQL الكوبونات على قاعدة البيانات.</p>';
+    }
+  }
+
+  async function loadAll(){
+    clearMsg();
+    try { await loadHomes(); } catch(e){ say('err', 'مش قادر أجيب البيوت: ' + (e.message || e)); }
+    await loadSettings();
+    await loadCoupons();
+  }
+
+  $('refresh').onclick = function(){ loadAll(); };
+
+  // ---------- actions ----------
+  $('homes').addEventListener('click', async function(ev){
+    var b = ev.target.closest('button[data-a]');
+    if (!b) return;
+    var id = b.getAttribute('data-id'), a = b.getAttribute('data-a');
+    var months = 0, label = '';
+    if (a === 'activate') {
+      var v = prompt('عدد الشهور للتفعيل/التمديد (1 - 24):', '1');
+      if (v === null) return;
+      months = parseInt(v, 10);
+      if (!months || months < 1 || months > 24) { say('err', 'اكتب رقم من 1 لـ 24.'); return; }
+      label = 'تفعيل ' + months + ' شهر';
+    } else if (a === 'stop') {
+      if (!confirm('إيقاف البيت ده؟ التطبيق هيقفل الإضافة والتحكم لحد ما ترجّعه.')) return;
+      label = 'إيقاف';
+    } else if (a === 'exempt') {
+      if (!confirm('إعفاء دائم (VIP) للبيت ده؟ مش هيطلعله تذكير دفع خالص.')) return;
+      label = 'إعفاء';
+    } else if (a === 'unexempt') {
+      label = 'إلغاء الإعفاء';
+    } else if (a === 'resume') {
+      label = 'استئناف';
+    } else if (a === 'set_max_phones') {
+      var p = prompt('أقصى عدد أجهزة (1 - 6):', '6');
+      if (p === null) return;
+      months = parseInt(p, 10);
+      if (!months || months < 1 || months > 6) { say('err', 'من 1 لـ 6 بس.'); return; }
+      label = 'أقصى أجهزة ' + months;
+    }
+    b.disabled = true;
+    try {
+      var r = await rpc('owner_set_room', { p_room: id, p_action: a, p_months: months });
+      if (r && r.ok === false) say('err', 'السيرفر رفض: ' + (r.error || 'خطأ'));
+      else say('ok', 'تم: ' + label);
+      await loadHomes();
+    } catch(e){
+      say('err', 'فشل: ' + (e.message || e));
+    } finally { b.disabled = false; }
+  });
+
+  $('saveSettings').onclick = async function(){
+    var keys = ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'];
+    this.disabled = true;
+    try {
+      for (var i = 0; i < keys.length; i++) {
+        var v = ($(keys[i]).value || '').trim();
+        if (!v) continue;
+        var r = await rpc('owner_set_setting', { p_key: keys[i], p_value: v });
+        if (r && r.ok === false) throw new Error(r.error || 'bad');
+      }
+      say('ok', 'الإعدادات اتحفظت.');
+      await loadSettings();
+    } catch(e){
+      say('err', 'فشل الحفظ: ' + (e.message || e));
+    } finally { this.disabled = false; }
+  };
+
+  $('makeCode').onclick = async function(){
+    var m = parseInt($('codeMonths').value, 10) || 1;
+    var note = ($('codeNote').value || '').trim();
+    this.disabled = true;
+    try {
+      var code = await rpc('owner_issue_code', { p_months: m, p_note: note });
+      var out = $('codeOut');
+      out.classList.remove('hide');
+      out.textContent = code;
+      say('ok', 'كود لـ ' + m + ' شهر جاهز.');
+    } catch(e){
+      say('err', 'فشل: ' + (e.message || e));
+    } finally { this.disabled = false; }
+  };
+
+  $('saveCoupon').onclick = async function(){
+    var code = ($('cpCode').value || '').trim().toUpperCase();
+    var kind = $('cpKind').value;
+    var value = parseFloat($('cpValue').value);
+    var minM = parseInt($('cpMin').value, 10) || 1;
+    var maxU = $('cpMax').value ? parseInt($('cpMax').value, 10) : null;
+    var exp = $('cpExp').value ? new Date($('cpExp').value + 'T23:59:59').toISOString() : null;
+    if (!code || !value) { say('err', 'اكتب الكود والقيمة.'); return; }
+    this.disabled = true;
+    try {
+      var r = await rpc('owner_coupon_save', {
+        p_code: code, p_kind: kind, p_value: value,
+        p_min_months: minM, p_max_uses: maxU, p_expires_at: exp, p_note: null
+      });
+      if (r && r.ok === false) throw new Error(r.error || 'bad');
+      say('ok', 'الكوبون ' + code + ' اتحفظ.');
+      await loadCoupons();
+    } catch(e){
+      say('err', 'فشل: ' + (e.message || e));
+    } finally { this.disabled = false; }
+  };
+
+  $('couponList').addEventListener('click', async function(ev){
+    var b = ev.target.closest('button[data-cp]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await rpc('owner_coupon_toggle', { p_code: b.getAttribute('data-cp'), p_active: b.getAttribute('data-on') === '1' });
+      await loadCoupons();
+    } catch(e){ say('err', 'فشل: ' + (e.message || e)); }
+    finally { b.disabled = false; }
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>
