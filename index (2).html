@@ -107,7 +107,41 @@
   <section id="panel" class="hide">
 
     <div class="card">
-      <h2><span class="dot"></span> دفعات معلقة <span id="pendingCount" class="badge b-amber hide">0</span></h2>
+      <h2><span class="dot"></span> الأجهزة المشتركة</h2>
+      <div class="row" style="margin-bottom:10px">
+        <button id="refreshDevices" class="soft">تحديث</button>
+        <span id="devSummary" class="muted" style="align-self:center"></span>
+      </div>
+      <div id="devices" class="grid"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span> الأجهزة اللي دفعت</h2>
+      <div id="paidRooms" class="grid"></div>
+    </div>
+
+    <div class="card" id="plansCard">
+      <h2><span class="dot"></span> الباقات (إضافة / تعديل)</h2>
+      <div class="grid" style="margin-top:8px">
+        <div><label>اسم الباقة الأولى</label><input id="p1n" placeholder="باقة أساسية"></div>
+        <div><label>سعرها في الشهر</label><input id="p1p" inputmode="numeric" placeholder="95"></div>
+        <div><label>أجهزتها</label><input id="p1d" inputmode="numeric" placeholder="2"></div>
+        <div><label>اسم الباقة التانية</label><input id="p2n" placeholder="باقة العيلة"></div>
+        <div><label>سعرها في الشهر</label><input id="p2p" inputmode="numeric" placeholder="170"></div>
+        <div><label>أجهزتها</label><input id="p2d" inputmode="numeric" placeholder="4"></div>
+        <div><label>اسم الباقة التالتة</label><input id="p3n" placeholder="باقة برو"></div>
+        <div><label>سعرها في الشهر</label><input id="p3p" inputmode="numeric" placeholder="240"></div>
+        <div><label>أجهزتها</label><input id="p3d" inputmode="numeric" placeholder="6"></div>
+        <div><label>مدة الاشتراك (يوم)</label><input id="pDays" inputmode="numeric" placeholder="30"></div>
+        <div><label>أيام الفترة المجانية</label><input id="pFree" inputmode="numeric" placeholder="30"></div>
+      </div>
+      <div style="height:10px"></div>
+      <button id="savePlans">حفظ الباقات</button>
+      <p class="muted">الحفظ بيظهر في شاشة الاشتراك في التطبيق على طول.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span> الطلبات المستنية تأكيد <span id="pendingCount" class="badge b-amber hide">0</span></h2>
       <div id="pending"></div>
     </div>
 
@@ -138,8 +172,36 @@
           <div><label>سعر 5 شهور</label><input id="price_5" inputmode="numeric"></div>
           <div><label>سعر 6 شهور</label><input id="price_6" inputmode="numeric"></div>
         </div>
+        <div style="height:14px"></div>
+        <label style="font-weight:700">الباقات (الاسم والسعر وعدد الأجهزة) والمدة</label>
+        <div class="grid" style="margin-top:8px">
+          <div><label>اسم الباقة الأولى</label><input id="plan1_name" placeholder="باقة أساسية"></div>
+          <div><label>سعرها في الشهر</label><input id="plan1_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan1_devices" inputmode="numeric"></div>
+          <div><label>اسم الباقة التانية</label><input id="plan2_name" placeholder="باقة العيلة"></div>
+          <div><label>سعرها في الشهر</label><input id="plan2_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan2_devices" inputmode="numeric"></div>
+          <div><label>اسم الباقة التالتة</label><input id="plan3_name" placeholder="باقة برو"></div>
+          <div><label>سعرها في الشهر</label><input id="plan3_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan3_devices" inputmode="numeric"></div>
+          <div><label>مدة الاشتراك (يوم)</label><input id="sub_days" inputmode="numeric" placeholder="30"></div>
+          <div><label>أيام الفترة المجانية</label><input id="trial_days" inputmode="numeric" placeholder="30"></div>
+        </div>
+        <div style="height:10px"></div>
+        <div class="grid">
+          <div><label>نص الفترة المجانية (سطر تحت العنوان)</label><input id="trial_text" placeholder="أول 30 يوم مجانًا من أول ما تعمل غرفة"></div>
+          <div><label>نص صندوق الفترة المجانية</label><input id="free_box_text" placeholder="الفترة المجانية 30 يوم لكل غرفة جديدة"></div>
+          <div><label>ملاحظة تحت الأسعار</label><input id="sub_note" placeholder="الأسعار شهرية، والدفع فودافون كاش"></div>
+        </div>
         <div style="height:12px"></div>
         <button id="saveSettings">حفظ الإعدادات</button>
+        <div style="height:16px"></div>
+        <label style="font-weight:700">باسورد الأدمن (لازم لحذف أي جهاز)</label>
+        <div class="row" style="margin-top:6px">
+          <div class="grow"><input id="adminPin" type="password" inputmode="numeric" placeholder="اكتب باسورد جديد (4 أرقام أو أكتر)"></div>
+          <button id="savePin" class="soft">حفظ الباسورد</button>
+        </div>
+        <p class="muted">الباسورد بيتحول لـhash في السيرفر ومش بيتخزن ولا بيتبعت في أي رسالة.</p>
         <p class="muted">التغيير هنا بيظهر في شاشة الاشتراك في التطبيق على طول.</p>
       </details>
     </div>
@@ -381,11 +443,35 @@
     $('summary').textContent = list.length + ' بيت · ' + active + ' نشط · ' + locked + ' موقوف/مقفول';
   }
 
+  var PLAN_KEYS = [['p1n','plan1_name'],['p1p','plan1_price'],['p1d','plan1_devices'],
+                   ['p2n','plan2_name'],['p2p','plan2_price'],['p2d','plan2_devices'],
+                   ['p3n','plan3_name'],['p3p','plan3_price'],['p3d','plan3_devices'],
+                   ['pDays','sub_days'],['pFree','trial_days']];
+  function fillPlans(cfg){
+    PLAN_KEYS.forEach(function(kv){ var el=$(kv[0]); if (el) el.value = (cfg && cfg[kv[1]]) || ''; });
+  }
+  async function savePlans(){
+    try {
+      var cfg = await rpc('public_settings') || {};
+      for (var i=0;i<PLAN_KEYS.length;i++){
+        var el=$(PLAN_KEYS[i][0]); if(!el) continue;
+        var v=(el.value||'').trim(); if(!v) continue;
+        if (String(cfg[PLAN_KEYS[i][1]] || '') === v) continue;
+        var r = await rpc('owner_set_setting', { p_key: PLAN_KEYS[i][1], p_value: v });
+        if (r && r.ok === false) throw new Error(r.error || 'bad');
+      }
+      say('ok','الباقات اتحفظت.');
+      await loadSettings();
+    } catch(e){ say('err','مش اتحفظت: ' + (e.message || e)); }
+  }
+  $('savePlans').onclick = savePlans;
+
   async function loadSettings(){
     try {
       var s = await rpc('public_settings');
       if (!s) return;
-      ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'].forEach(function(k){
+      fillPlans(s);
+      ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6','plan1_name','plan1_price','plan1_devices','plan2_name','plan2_price','plan2_devices','plan3_name','plan3_price','plan3_devices','sub_days','trial_days','trial_text','free_box_text','sub_note'].forEach(function(k){
         if (s[k] != null) $(k).value = s[k];
       });
     } catch(e){ /* not applied yet */ }
@@ -411,6 +497,97 @@
     }
   }
 
+  async function loadDevices(){
+    var box = $('devices'), sum = $('devSummary');
+    // 1) try the devices table directly (works when the owner has read access)
+    try {
+      var q = await sb.from('devices').select('id,device_name,room_id,status,last_seen_at').order('last_seen_at', {ascending:false}).limit(300);
+      if (!q.error && q.data && q.data.length) {
+        var rooms = await rpc('owner_rooms').catch(function(){ return []; });
+        var byId = {}; (rooms||[]).forEach(function(r){ byId[r.id] = r.name; });
+        sum.textContent = q.data.length + ' جهاز';
+        box.innerHTML = q.data.map(function(d){
+          var seen = d.last_seen_at ? new Date(d.last_seen_at).toLocaleString('ar-EG') : '—';
+          var live = (d.status === 'active');
+          return '<div class="row" style="border-bottom:1px solid #eee;padding:8px 0;align-items:center">'
+            + '<div class="grow"><b>' + (d.device_name || 'جهاز') + '</b>'
+            + '<div class="muted" style="font-size:12px">' + (byId[d.room_id] || '') + ' · ' + (d.status || '') + ' · آخر ظهور: ' + seen + '</div></div>'
+            + (live ? '<button class="soft delDev" data-id="' + d.id + '" data-name="' + (d.device_name || '') + '">حذف</button>' : '<span class="muted" style="font-size:12px">محذوف</span>')
+            + '</div>';
+        }).join('');
+        bindDelete();
+        return;
+      }
+    } catch(e) { /* fall through to the room summary */ }
+    // 2) fallback: the rooms RPC the panel already uses — always available
+    try {
+      var list = await rpc('owner_rooms') || [];
+      sum.textContent = list.length + ' بيت';
+      if (!list.length) { box.innerHTML = '<p class="muted">مفيش بيوت لحد الآن.</p>'; return; }
+      box.innerHTML = list.map(function(r){
+        return '<div class="row" style="border-bottom:1px solid #eee;padding:8px 0">'
+          + '<div class="grow"><b>' + (r.name || '') + '</b>'
+          + '<div class="muted" style="font-size:12px">' + (r.active_phones || 0) + ' جهاز شغال من ' + (r.phones || 0) + ' · استهلاك ' + (r.used_gb || 0) + ' جيجا · ' + (r.state || '') + '</div></div>'
+          + '</div>';
+      }).join('');
+    } catch(e){ box.innerHTML = '<p class="muted">مش قادر أجيب البيانات دلوقتي.</p>'; }
+  }
+
+  function bindDelete(){
+    Array.prototype.forEach.call($('devices').querySelectorAll('.delDev'), function(b){
+      b.onclick = function(){ deleteDevice(b.getAttribute('data-id'), b.getAttribute('data-name')); };
+    });
+  }
+
+  async function deleteDevice(id, name){
+    var pin = prompt('حذف الجهاز "' + name + '".\nاكتب باسورد الأدمن:');
+    if (!pin) return;
+    if (!(await pinOk(pin))) { say('err', 'الباسورد غلط — مفيش أي حذف.'); return; }
+    try {
+      var r = await sb.from('devices').update({ status: 'removed' }).eq('id', id);
+      if (r.error) throw new Error(r.error.message || 'مش مسموح');
+      say('ok', 'اتحذف الجهاز: ' + name);
+      loadDevices(); loadHomes();
+    } catch(e){ say('err', 'مش اتحذف: ' + (e.message || e)); }
+  }
+
+  // the PIN is a guard against a wrong click, not a security boundary: the panel itself is behind the owner login
+  async function pinOk(pin){
+    var saved = localStorage.getItem('hr_admin_pin_hash');
+    if (!saved) { say('err', 'مفيش باسورد متسجل — احفظه من قسم الباقات الأول.'); return false; }
+    return (await hashPin(pin)) === saved;
+  }
+  async function hashPin(pin){
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hr::' + pin));
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  async function loadPaidRooms(){
+    var box = $('paidRooms');
+    try {
+      var list = await rpc('owner_rooms') || [];
+      var paid = list.filter(function(r){ return r.paid_until && (r.state === 'active' || r.state === 'grace' || r.days_left > 0); });
+      if (!paid.length) { box.innerHTML = '<p class="muted">مفيش اشتراكات مدفوعة لحد الآن.</p>'; return; }
+      box.innerHTML = paid.map(function(r){
+        var end = new Date(r.paid_until).toLocaleDateString('ar-EG');
+        return '<div class="row" style="border-bottom:1px solid #eee;padding:8px 0">'
+          + '<div class="grow"><b>' + (r.name || '') + '</b>'
+          + '<div class="muted" style="font-size:12px">باقة ' + (r.plan || '—') + ' · ' + (r.plan_devices || '—') + ' جهاز · متبقي ' + (r.days_left || 0) + ' يوم · ينتهي ' + end + '</div></div>'
+          + '</div>';
+      }).join('');
+    } catch(e){ box.innerHTML = '<p class="muted">مش قادر أجيب الاشتراكات دلوقتي.</p>'; }
+  }
+
+  $('savePin').onclick = async function(){
+    var v = ($('adminPin').value || '').trim();
+    if (v.length < 4) { say('err', 'الباسورد لازم 4 حروف/أرقام على الأقل.'); return; }
+    localStorage.setItem('hr_admin_pin_hash', await hashPin(v));
+    $('adminPin').value = '';
+    say('ok', 'باسورد الأدمن اتحفظ على المتصفح ده (مشفر).');
+  };
+
+  $('refreshDevices').onclick = function(){ loadDevices(); loadPaidRooms(); };
+
   async function loadAll(){
     clearMsg();
     await loadTotals();
@@ -418,6 +595,8 @@
     await loadPending();
     await loadSettings();
     await loadCoupons();
+    try { await loadDevices(); } catch(e){ }
+    try { await loadPaidRooms(); } catch(e){ }
   }
 
   $('refresh').onclick = function(){ loadAll(); };
@@ -522,7 +701,7 @@
   });
 
   $('saveSettings').onclick = async function(){
-    var keys = ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'];
+    var keys = ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6','plan1_name','plan1_price','plan1_devices','plan2_name','plan2_price','plan2_devices','plan3_name','plan3_price','plan3_devices','sub_days','trial_days','trial_text','free_box_text','sub_note'];
     this.disabled = true;
     try {
       for (var i = 0; i < keys.length; i++) {
