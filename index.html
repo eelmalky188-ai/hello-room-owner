@@ -457,13 +457,13 @@
     var box = $('devices'), sum = $('devSummary');
     // 1) try the devices table directly (works when the owner has read access)
     try {
-      var q = await sb.from('devices').select('id,device_name,room_id,status,reported_at').order('reported_at', {ascending:false}).limit(300);
+      var q = await sb.from('devices').select('id,device_name,room_id,status,last_seen_at').order('last_seen_at', {ascending:false}).limit(300);
       if (!q.error && q.data && q.data.length) {
         var rooms = await rpc('owner_rooms').catch(function(){ return []; });
         var byId = {}; (rooms||[]).forEach(function(r){ byId[r.id] = r.name; });
         sum.textContent = q.data.length + ' جهاز';
         box.innerHTML = q.data.map(function(d){
-          var seen = d.reported_at ? new Date(d.reported_at).toLocaleString('ar-EG') : '—';
+          var seen = d.last_seen_at ? new Date(d.last_seen_at).toLocaleString('ar-EG') : '—';
           var live = (d.status === 'active');
           return '<div class="row" style="border-bottom:1px solid #eee;padding:8px 0;align-items:center">'
             + '<div class="grow"><b>' + (d.device_name || 'جهاز') + '</b>'
