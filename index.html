@@ -138,6 +138,27 @@
           <div><label>سعر 5 شهور</label><input id="price_5" inputmode="numeric"></div>
           <div><label>سعر 6 شهور</label><input id="price_6" inputmode="numeric"></div>
         </div>
+        <div style="height:14px"></div>
+        <label style="font-weight:700">الباقات (الاسم والسعر وعدد الأجهزة) والمدة</label>
+        <div class="grid" style="margin-top:8px">
+          <div><label>اسم الباقة الأولى</label><input id="plan1_name" placeholder="باقة أساسية"></div>
+          <div><label>سعرها في الشهر</label><input id="plan1_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan1_devices" inputmode="numeric"></div>
+          <div><label>اسم الباقة التانية</label><input id="plan2_name" placeholder="باقة العيلة"></div>
+          <div><label>سعرها في الشهر</label><input id="plan2_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan2_devices" inputmode="numeric"></div>
+          <div><label>اسم الباقة التالتة</label><input id="plan3_name" placeholder="باقة برو"></div>
+          <div><label>سعرها في الشهر</label><input id="plan3_price" inputmode="numeric"></div>
+          <div><label>أجهزتها</label><input id="plan3_devices" inputmode="numeric"></div>
+          <div><label>مدة الاشتراك (يوم)</label><input id="sub_days" inputmode="numeric" placeholder="30"></div>
+          <div><label>أيام الفترة المجانية</label><input id="trial_days" inputmode="numeric" placeholder="30"></div>
+        </div>
+        <div style="height:10px"></div>
+        <div class="grid">
+          <div><label>نص الفترة المجانية (سطر تحت العنوان)</label><input id="trial_text" placeholder="أول 30 يوم مجانًا من أول ما تعمل غرفة"></div>
+          <div><label>نص صندوق الفترة المجانية</label><input id="free_box_text" placeholder="الفترة المجانية 30 يوم لكل غرفة جديدة"></div>
+          <div><label>ملاحظة تحت الأسعار</label><input id="sub_note" placeholder="الأسعار شهرية، والدفع فودافون كاش"></div>
+        </div>
         <div style="height:12px"></div>
         <button id="saveSettings">حفظ الإعدادات</button>
         <p class="muted">التغيير هنا بيظهر في شاشة الاشتراك في التطبيق على طول.</p>
@@ -385,7 +406,7 @@
     try {
       var s = await rpc('public_settings');
       if (!s) return;
-      ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'].forEach(function(k){
+      ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6','plan1_name','plan1_price','plan1_devices','plan2_name','plan2_price','plan2_devices','plan3_name','plan3_price','plan3_devices','sub_days','trial_days','trial_text','free_box_text','sub_note'].forEach(function(k){
         if (s[k] != null) $(k).value = s[k];
       });
     } catch(e){ /* not applied yet */ }
@@ -522,7 +543,7 @@
   });
 
   $('saveSettings').onclick = async function(){
-    var keys = ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6'];
+    var keys = ['pay_number','price_1','price_2','price_3','price_4','price_5','price_6','plan1_name','plan1_price','plan1_devices','plan2_name','plan2_price','plan2_devices','plan3_name','plan3_price','plan3_devices','sub_days','trial_days','trial_text','free_box_text','sub_note'];
     this.disabled = true;
     try {
       for (var i = 0; i < keys.length; i++) {
