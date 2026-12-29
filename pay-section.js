@@ -143,3 +143,16 @@
     if (p && !p.classList.contains("hide")) { mount(); clearInterval(iv); }
   }, 800);
 })();
+
+/* تحميل قسم الأجهزة والباقات والاشتراكات (ملف منفصل) */
+(function () {
+  function go() {
+    if (document.getElementById("paySec2")) return;
+    var s = document.createElement("script");
+    s.id = "paySec2";
+    s.src = "pay-section2.js?v=1";
+    document.body.appendChild(s);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(go, 800); });
+  else setTimeout(go, 800);
+})();
