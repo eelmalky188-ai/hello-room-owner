@@ -146,7 +146,7 @@
     return d.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});}
   function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(function(){t.classList.remove("on");},2600);}
   function rpc(fn,args){return sb.rpc(fn,args||{}).then(function(r){
-      if(r.error){toast("خطأ: "+(r.error.message||r.error));return null;}
+      if(r.error){return {ok:false,error:(r.error.message||String(r.error))};}
       return r.data;});}
 
   /* ---------- الدخول ---------- */
@@ -368,19 +368,23 @@
     var rows=(state.codes||[]).map(function(c){
       var pill={active:'<span class="pill ok">شغال</span>',stopped:'<span class="pill new">موقوف</span>',expired:'<span class="pill rej">منتهي</span>',used_up:'<span class="pill rej">خلص أجهزته</span>'}[c.status]||esc(c.status);
       var exp=c.expires_at?new Date(c.expires_at).toLocaleDateString("en-GB"):"—";
-      return '<tr><td style="font-family:monospace;font-weight:700">'+esc(c.code)+'</td><td>'+c.days+'</td>'+
+      return '<tr><td style="font-family:monospace;font-weight:700">'+esc(c.code)+' <button class="btn" data-copy="'+esc(c.code)+'" style="padding:4px 8px;font-size:11px">نسخ</button></td><td>'+c.days+'</td>'+
         '<td>'+c.used_devices+' / '+c.max_devices+'</td><td>'+time(c.created_at)+'</td><td>'+exp+'</td><td>'+pill+'</td>'+
         '<td style="white-space:nowrap">'+
         (c.active?'<button class="btn" data-cstop="'+c.id+'">إيقاف</button> ':'<button class="btn green" data-cstart="'+c.id+'">تشغيل</button> ')+
         '<button class="btn red" data-cdel="'+c.id+'">حذف</button></td></tr>';
     }).join("");
-    return '<div class="card" style="margin-bottom:14px"><h3>إصدار كود جديد</h3>'+
+    var lastBox=state.lastCode?('<div class="card" style="margin-bottom:14px;background:#eef6ff;border:1px solid #bcd9f7">'+
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+      '<div><div class="lbl">الكود الجديد</div><div style="font-family:monospace;font-size:24px;font-weight:800;letter-spacing:1px;color:#0f1b2d">'+esc(state.lastCode)+'</div></div>'+
+      '<button class="btn green" data-copy="'+esc(state.lastCode)+'" style="font-size:15px;padding:12px 18px">نسخ</button></div></div>'):'';
+    return lastBox+'<div class="card" style="margin-bottom:14px"><h3>إصدار كود جديد</h3>'+
       '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
       '<div><div class="lbl">عدد الأيام</div><input id="cDays" type="number" value="30" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
       '<div><div class="lbl">عدد الأجهزة</div><input id="cDev" type="number" value="1" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
       '<button class="btn blue" id="cCreate">إنشاء كود</button></div>'+
       '<div class="note">الكود بيطلع بالشكل HR-XXXX-XXXX وسهل يتكتب. كل كود بيتقفل بعدد الأجهزة المحددة ومينفعش يتحول لنفس الغرفة مرتين.</div></div>'+
-      '<div id="stats" style="margin-bottom:14px">'+cards+'</div>'+
+      '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">'+cards+'</div>'+
       '<div class="card">'+(rows?'<table><thead><tr><th>الكود</th><th>الأيام</th><th>الأجهزة</th><th>اتعمل</th><th>ينتهي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">مفيش أكواد لسه</div>')+'</div>';
   }
 
@@ -401,6 +405,8 @@
       var cdel=e.target.closest("[data-cdel]");
       if(cdel){deleteCode(cdel.dataset.cdel);return;}
       if(e.target.id==="cCreate"){createCode();return;}
+      var cp=e.target.closest("[data-copy]");
+      if(cp){copyCode(cp.dataset.copy,cp);return;}
       var drej=e.target.closest("[data-delrej]");
       if(drej){deleteRejected();return;}
       var aroom=e.target.closest("[data-actroom]");
@@ -521,11 +527,24 @@
     });
   }
 
+  function copyText(t){
+    function fb(){ try{ var ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.top="0"; ta.style.opacity="0"; document.body.appendChild(ta); ta.focus(); ta.select(); var ok=document.execCommand("copy"); document.body.removeChild(ta); return ok; }catch(e){ return false; } }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(t).then(function(){return true;}).catch(function(){return fb();});
+    }
+    return Promise.resolve(fb());
+  }
+  function copyCode(code,btn){
+    copyText(code).then(function(ok){
+      toast(ok?"اتنسخ ✓":"مش قادر أنسخ — اكتبه يدوي");
+      if(ok&&btn){ var old=btn.textContent; btn.textContent="اتنسخ ✓"; setTimeout(function(){ btn.textContent=old; },2000); }
+    });
+  }
   function createCode(){
     var d=Number($("#cDays").value), n=Number($("#cDev").value);
     if(!(d>0)||!(n>0)){ toast("اكتب أيام وأجهزة صح"); return; }
     rpc("pay_admin_code_create",{p_days:d,p_max_devices:n,p_expires_at:null}).then(function(r){
-      if(r&&r.ok){ toast("الكود: "+r.code); loadAll(); }
+      if(r&&r.ok){ state.lastCode=r.code; copyCode(r.code,null); loadAll(); }
       else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
     });
   }
