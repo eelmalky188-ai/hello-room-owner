@@ -182,13 +182,15 @@
       rpc("pay_admin_transfers",{p_limit:100}),
       rpc("pay_admin_devices"),
       rpc("pay_admin_plans"),
-      rpc("pay_admin_subscriptions",{p_limit:100})
+      rpc("pay_admin_subscriptions",{p_limit:100}),
+      rpc("pay_admin_balance")
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
       if(res[1]) state.transfers=res[1].transfers||[];
       if(res[2]) state.devices=res[2].devices||[];
       if(res[3]) state.plans=res[3].plans||[];
       if(res[4]) state.subs=res[4].rooms||[];
+      if(res[5]) state.balance=res[5];
       render();
       if(manual) toast("اتحدّث");
     });
@@ -208,13 +210,16 @@
       if(x.status==="new") pending++;
       if(x.status==="suspicious"||x.status==="rejected") rejected++;
     });
-    var bal=(o.lines&&o.lines[0]&&o.lines[0].balance)||null;
     var up=o.service_up;
+    var rb=state.balance||{};
+    var hasBal=(rb.balance!==null&&rb.balance!==undefined&&rb.balance!=="");
+    var balTxt=hasBal?money(rb.balance):"—";
+    var balHint=hasBal?("آخر تحديث "+ago(rb.sms_at)):"لسه مفيش رسالة رصيد من فودافون";
     $("#stats").innerHTML=[
       card("محصّل النهاردة",money(todaySum),"من التحويلات المقبولة",false),
       card("مستنية مراجعة",String(pending),"تحويل محتاج قرارك",true),
       card("محصّل اليومين اللي فاتوا",money(yestSum),"إجمالي أمس",false),
-      card("رصيد الخط",money(bal),up?"الخدمة شغالة ✓":"آخر إشارة "+ago(o.last_seen_at),!up)
+      card("رصيد الخط",balTxt,balHint,!hasBal)
     ].join("");
   }
   function card(l,v,h,warn){return '<div class="stat'+(warn?' warn':'')+'"><div class="lbl">'+l+'</div><div class="val">'+v+'</div><div class="hint">'+h+'</div></div>';}
@@ -291,11 +296,11 @@
         '<td>'+esc(t.order_code||'—')+'</td>'+
         '<td>'+(t.balance_after==null?'—':money(t.balance_after))+'</td>'+
         '<td>'+statusPill(t.status)+'</td>'+
-        (withActions?'<td><button class="btn" data-pick="'+t.id+'">مراجعة</button></td>':'')+
+        (withActions?'<td style="white-space:nowrap"><button class="btn green" data-tok="'+t.id+'">تأكيد</button> <button class="btn red" data-tdel="'+t.id+'">حذف</button></td>':'')+
         '</tr>';
     }).join("");
     return '<table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الطلب</th><th>القبض</th><th>الحالة</th>'+
-      (withActions?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+      (withActions?'<th>إجراء</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
   }
 
   function viewTransfers(){
@@ -310,7 +315,8 @@
     var tabs=[["all","الكل"],["rejected","مرفوضة"],["review","مراجعة"],["ok","مقبولة"]].map(function(x){
       return '<button data-f="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+'</button>';
     }).join("");
-    return '<div class="split"><div class="card"><div class="tabs">'+tabs+'</div>'+
+    return '<div class="split"><div class="card"><div class="tabs">'+tabs+
+      '<button data-delrej="1" style="margin-inline-start:auto;color:#b42318;font-weight:700">حذف المرفوض</button></div>'+
       (list.length?transferTable(list,true):'<div class="empty">مفيش تحويلات في الفلتر ده</div>')+
       '</div><div class="card review">'+reviewPanel()+'</div></div>';
   }
@@ -337,9 +343,14 @@
     var rows=state.subs.map(function(r){
       var until=r.paid_until?new Date(r.paid_until).toLocaleDateString("en-GB"):"—";
       var st=r.stopped?'<span class="pill new">موقوف</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>');
-      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td><td>'+until+'</td><td>'+st+'</td></tr>';
+      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td><td>'+until+'</td><td>'+st+'</td>'+
+        '<td style="white-space:nowrap">'+
+        '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
+        '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> '+
+        '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
     }).join("");
-    return '<div class="card"><table><thead><tr><th>الغرفة</th><th>الباقة</th><th>مدفوع لحد</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    return '<div class="card"><table><thead><tr><th>الغرفة</th><th>الباقة</th><th>مدفوع لحد</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="note">«تفعيل بسعر» بيفعّل الاشتراك فورًا من غير دفع، و«VIP مفتوح» بيفتح الاشتراك من غير حد. كل زرار بيطلب رمز التأكيد.</div></div>';
   }
 
   /* ---------- الأحداث ---------- */
@@ -348,6 +359,18 @@
     v.onclick=function(e){
       var tab=e.target.closest("[data-f]");
       if(tab){state.filter=tab.dataset.f;render();return;}
+      var tok=e.target.closest("[data-tok]");
+      if(tok){approveTransfer(tok.dataset.tok);return;}
+      var tdel=e.target.closest("[data-tdel]");
+      if(tdel){deleteTransfer(tdel.dataset.tdel);return;}
+      var drej=e.target.closest("[data-delrej]");
+      if(drej){deleteRejected();return;}
+      var aroom=e.target.closest("[data-actroom]");
+      if(aroom){activateRoom(aroom.dataset.actroom);return;}
+      var vip=e.target.closest("[data-vip]");
+      if(vip){vipRoom(vip.dataset.vip);return;}
+      var droom=e.target.closest("[data-delroom]");
+      if(droom){deleteRoom(droom.dataset.delroom);return;}
       var pick=e.target.closest("[data-pick]");
       if(pick){state.sel=state.transfers.filter(function(t){return t.id===pick.dataset.pick;})[0];render();return;}
       var row=e.target.closest("[data-row]");
@@ -388,6 +411,78 @@
     });
   }
 
+  /* ---------- رمز التأكيد ---------- */
+  function askCode(title){
+    return new Promise(function(res){
+      var m=$("#codeModal");
+      $("#codeTitle").textContent=title||"اكتب رمز التأكيد";
+      $("#codeErr").textContent=""; $("#codeIn").value="";
+      m.classList.remove("hide"); try{$("#codeIn").focus();}catch(e){}
+      function done(v){ m.classList.add("hide"); res(v); }
+      $("#codeOk").onclick=function(){ var v=$("#codeIn").value.trim(); if(!v){$("#codeErr").textContent="اكتب الرمز";return;} done(v); };
+      $("#codeNo").onclick=function(){ done(null); };
+      $("#codeIn").onkeydown=function(e){ if(e.key==="Enter") $("#codeOk").click(); };
+    });
+  }
+  function withCode(title, fn){
+    askCode(title).then(function(code){
+      if(code===null) return;
+      fn(code).then(function(r){
+        if(r&&r.ok){ toast("تم ✓"); loadAll(); }
+        else if(r&&r.error==="bad_code"){ toast("الرمز غلط"); withCode(title,fn); }
+        else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+      });
+    });
+  }
+  function roomName(id){ var r=state.subs.filter(function(x){return x.id===id;})[0]; return r?r.name:id; }
+  function activateRoom(id){
+    var amt=prompt("المبلغ المدفوع (جنيه) للغرفة "+roomName(id)+":","");
+    if(amt===null) return;
+    var days=prompt("عدد الأيام:","30");
+    if(days===null) return;
+    var a=Number(amt), d=Number(days);
+    if(!(a>0)||!(d>0)){ toast("مبلغ أو أيام غلط"); return; }
+    withCode("تفعيل "+roomName(id)+" بـ"+a+" ج لمدة "+d+" يوم — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_activate_room",{p_room:id,p_amount:a,p_days:d,p_code:code,p_note:"تفعيل يدوي من اللوحة"});
+    });
+  }
+  function vipRoom(id){
+    withCode("فتح VIP للغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_room_vip",{p_room:id,p_on:true,p_code:code});
+    });
+  }
+  function deleteRoom(id){
+    if(!confirm("مسح الغرفة "+roomName(id)+" نهائيًا؟ الخطوة دي مالهاش رجعة.")) return;
+    withCode("مسح الغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_delete_room",{p_room:id,p_code:code});
+    });
+  }
+  function approveTransfer(id){
+    var t=state.transfers.filter(function(x){return x.id===id;})[0]||{};
+    if(!confirm("اعتماد التحويل "+(t.sender_phone||"")+" بمبلغ "+(t.amount||"")+" جنيه؟")) return;
+    rpc("pay_admin_review",{p_transfer:id,p_action:"approve",p_room:t.room_id||null}).then(function(r){
+      if(r&&r.ok){ toast("اتعتمد ✓"); state.sel=null; loadAll(); }
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+  function deleteTransfer(id){
+    var t=state.transfers.filter(function(x){return x.id===id;})[0]||{};
+    if(!confirm("حذف التحويل "+(t.sender_phone||"")+" بمبلغ "+(t.amount||"")+" جنيه من السجل؟")) return;
+    rpc("pay_admin_delete_transfer",{p_id:id}).then(function(r){
+      if(r&&r.ok){ toast("اتمسح ✓"); if(state.sel&&state.sel.id===id) state.sel=null; loadAll(); }
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+  function deleteRejected(){
+    var n=state.transfers.filter(function(t){return t.status==="suspicious"||t.status==="rejected";}).length;
+    if(!n){ toast("مفيش تحويلات مرفوضة"); return; }
+    if(!confirm("حذف "+n+" تحويل مرفوض من السجل؟")) return;
+    rpc("pay_admin_delete_rejected",{}).then(function(r){
+      if(r&&r.ok){ toast("اتمسح "+(r.deleted||0)+" ✓"); loadAll(); }
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+
   function exportCsv(){
     var rows=[["الوقت","من رقم","المبلغ","الطلب","القبض","الحالة","السبب"]];
     state.transfers.forEach(function(t){
@@ -402,5 +497,16 @@
   }
 })();
 </script>
+<div id="codeModal" class="hide" style="position:fixed;inset:0;background:rgba(15,27,45,.45);display:flex;align-items:center;justify-content:center;z-index:99">
+  <div style="background:#fff;border-radius:14px;padding:22px;width:320px;box-shadow:0 18px 50px rgba(0,0,0,.25);text-align:center">
+    <div id="codeTitle" style="font-weight:700;color:#0f1b2d;margin-bottom:12px;font-size:14px">اكتب رمز التأكيد</div>
+    <input id="codeIn" type="password" inputmode="numeric" placeholder="••••••" style="width:100%;padding:11px;border:1px solid #d5dbe5;border-radius:10px;text-align:center;font-size:20px;letter-spacing:6px">
+    <div id="codeErr" style="color:#b42318;font-size:12px;min-height:16px;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="codeOk" class="btn green" style="flex:1">تأكيد</button>
+      <button id="codeNo" class="btn" style="flex:1">إلغاء</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
