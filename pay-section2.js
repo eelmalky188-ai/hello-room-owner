@@ -64,7 +64,7 @@
     client().rpc("pay_admin_set_password", { p_device_id: id, p_password: pw }).then(function (r) {
       var o = r.data || {};
       if (o.ok) { alert("اتغيّر ✓ — أي جلسة قديمة للجهاز ده اتلغت"); loadAll(); }
-      else alert("مش قادر: " + (o.error || r.error && r.error.message || "خطأ"));
+      else alert("مش قادر: " + (o.message_ar || o.error || (r && r.error && r.error.message) || "خطأ"));
     });
   }
 
@@ -88,10 +88,12 @@
         var act = box.querySelector('[data-act="' + b.getAttribute("data-save") + '"]').checked;
         client().rpc("pay_admin_set_price", { p_plan: k[0], p_months: Number(k[1]), p_amount: Number(amt), p_active: act })
           .then(function (r) {
-            var o = r.data || {};
-            alert(o.ok ? "اتحفظ ✓ — السعر الجديد ظاهر دلوقتي على صفحة الدفع" : "مش قادر: " + (o.error || "خطأ"));
-            loadAll();
-          });
+            var o = (r && r.data) || {};
+            if (o.ok) { alert("اتحفظ ✓ — السعر الجديد ظاهر دلوقتي على صفحة الدفع"); loadAll(); return; }
+            var why = o.message_ar || o.error || (r && r.error && r.error.message) || "خطأ غير معروف";
+            alert("مش قادر: " + why);
+          })
+          .catch(function (e) { alert("مش قادر: " + (e && e.message ? e.message : e)); });
       };
     });
   }
