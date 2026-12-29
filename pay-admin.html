@@ -100,6 +100,7 @@
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
       <button data-s="codes">أكواد التفعيل</button>
+      <button data-s="wallet">محفظة فودافون كاش</button>
     </nav>
     <div class="who">
       <b id="whoEmail">—</b>
@@ -185,7 +186,8 @@
       rpc("pay_admin_plans"),
       rpc("pay_admin_rooms2",{p_limit:200}),
       rpc("pay_admin_balance"),
-      rpc("pay_admin_codes",{p_limit:200})
+      rpc("pay_admin_codes",{p_limit:200}),
+      rpc("pay_admin_wallet",{p_limit:300})
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
       if(res[1]) state.transfers=res[1].transfers||[];
@@ -194,6 +196,7 @@
       if(res[4]) state.subs=res[4].rooms||[];
       if(res[5]) state.balance=res[5];
       if(res[6]&&res[6].ok){ state.codes=res[6].codes||[]; state.codeStats=res[6].stats||{}; }
+      if(res[7]&&res[7].ok){ state.wallet=res[7]; }
       render();
       if(manual) toast("اتحدّث");
     });
@@ -229,7 +232,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -239,6 +242,7 @@
     else if(state.section==="plans") v.innerHTML=viewPlans();
     else if(state.section==="transfers") v.innerHTML=viewTransfers();
     else if(state.section==="codes") v.innerHTML=viewCodes();
+    else if(state.section==="wallet") v.innerHTML=viewWallet();
     else v.innerHTML=viewSubs();
     bind();
   }
@@ -388,6 +392,48 @@
       '<div class="card">'+(rows?'<table><thead><tr><th>الكود</th><th>الأيام</th><th>الأجهزة</th><th>اتعمل</th><th>ينتهي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">مفيش أكواد لسه</div>')+'</div>';
   }
 
+  function viewWallet(){
+    var w=state.wallet||{};
+    var sm=w.summary||{};
+    var hasBal=(w.balance!==null&&w.balance!==undefined);
+    var f=state.wfilter||{kind:"",from:"",to:""};
+    var KIND={in:['وارد','ok'],out:['صادر','rej'],balance:['رصيد','rev'],other:['تاني','new']};
+    var rows=(w.messages||[]).map(function(m){
+      var k=KIND[m.kind]||KIND.other;
+      return '<tr><td>'+time(m.sms_at)+'</td><td><span class="pill '+k[1]+'">'+k[0]+'</span></td>'+
+        '<td>'+esc(m.party_name||'—')+'</td><td>'+esc(m.party_phone||'—')+'</td>'+
+        '<td>'+(m.amount==null?'—':money(m.amount))+'</td><td>'+esc(m.ref||'—')+'</td>'+
+        '<td style="font-size:11px;color:#6b7a90;max-width:260px">'+esc(m.raw_text||'')+'</td></tr>';
+    }).join("");
+    var cards=[
+      card("الرصيد الحقيقي", hasBal?money(w.balance):"—", hasBal?("آخر تحديث "+ago(w.balance_at)):"لسه مفيش رسالة رصيد", !hasBal),
+      card("وارد النهاردة", money(sm.today_in||0), "من رسايل فودافون كاش", false),
+      card("صادر النهاردة", money(sm.today_out||0), "من رسايل فودافون كاش", false),
+      card("وارد / صادر الشهر", money(sm.month_in||0)+" / "+money(sm.month_out||0), "آخر 30 يوم", false)
+    ].join("");
+    return '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">'+cards+'</div>'+
+      '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
+      '<div><div class="lbl">النوع</div><select id="wKind" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px">'+
+      '<option value="">الكل</option><option value="in"'+(f.kind==="in"?' selected':'')+'>وارد</option>'+
+      '<option value="out"'+(f.kind==="out"?' selected':'')+'>صادر</option>'+
+      '<option value="balance"'+(f.kind==="balance"?' selected':'')+'>رصيد</option></select></div>'+
+      '<div><div class="lbl">من تاريخ</div><input id="wFrom" type="date" value="'+(f.from||'')+'" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">لحد تاريخ</div><input id="wTo" type="date" value="'+(f.to||'')+'" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<button class="btn blue" id="wApply">تطبيق</button>'+
+      '<button class="btn" id="wClear">مسح الفلتر</button></div>'+
+      '<div class="note">كل رسايل فودافون كاش اللي المحصّل بيقراها بتظهر هنا: وارد، صادر، ورصيد.</div></div>'+
+      '<div class="card">'+(rows?'<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الاسم</th><th>الرقم</th><th>المبلغ</th><th>المرجع</th><th>نص الرسالة</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">مفيش رسايل لسه — ثبّت نسخة المحصّل 0.2.4 وادوس «إعادة قراءة كل الرسائل»</div>')+'</div>';
+  }
+
+  function loadWallet(f){
+    state.wfilter=f;
+    var args={p_limit:300};
+    if(f.kind) args.p_kind=f.kind;
+    if(f.from) args.p_from=new Date(f.from+"T00:00:00").toISOString();
+    if(f.to) args.p_to=new Date(f.to+"T23:59:59").toISOString();
+    rpc("pay_admin_wallet",args).then(function(r){ if(r&&r.ok){ state.wallet=r; render(); } else toast("مش قادر أحمّل المحفظة"); });
+  }
+
   /* ---------- الأحداث ---------- */
   function bind(){
     var v=$("#view");
@@ -405,6 +451,8 @@
       var cdel=e.target.closest("[data-cdel]");
       if(cdel){deleteCode(cdel.dataset.cdel);return;}
       if(e.target.id==="cCreate"){createCode();return;}
+      if(e.target.id==="wApply"){ loadWallet({kind:($("#wKind")||{}).value||"",from:($("#wFrom")||{}).value||"",to:($("#wTo")||{}).value||""}); return; }
+      if(e.target.id==="wClear"){ loadWallet({kind:"",from:"",to:""}); return; }
       var cp=e.target.closest("[data-copy]");
       if(cp){copyCode(cp.dataset.copy,cp);return;}
       var drej=e.target.closest("[data-delrej]");
