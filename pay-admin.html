@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
+<title>لوحة تحكم هالو روم</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#0f1b2d; --muted:#6b7a90; --line:#e6ebf3;
+    --navy:#101c30; --navy2:#16243c; --blue:#2563eb; --blue-soft:#e8efff;
+    --green:#0f9d58; --green-soft:#e8f7ee; --red:#dc2626; --red-soft:#fdeaea;
+    --amber:#b45309; --amber-soft:#fef3c7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif;font-size:14px}
+  .app{display:flex;min-height:100vh;flex-direction:row}
+  /* السايدبار على اليمين */
+  .side{width:236px;flex:0 0 236px;background:var(--navy);color:#cfd8e6;display:flex;flex-direction:column;padding:18px 14px;position:sticky;top:0;height:100vh}
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 6px 18px}
+  .brand .logo{width:38px;height:38px;border-radius:10px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+  .brand b{color:#fff;font-size:15px;display:block}
+  .brand span{font-size:11px;color:#8ea0bb}
+  .nav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .nav button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;font-size:13.5px;color:#cfd8e6;display:flex;align-items:center;gap:8px}
+  .nav button:hover{background:var(--navy2)}
+  .nav button.on{background:var(--blue);color:#fff;font-weight:700}
+  .side .who{margin-top:auto;border-top:1px solid #22314c;padding-top:12px;font-size:12px;color:#8ea0bb}
+  .side .who b{display:block;color:#fff;font-size:12.5px;margin-bottom:2px}
+  .side .out{all:unset;cursor:pointer;margin-top:10px;display:block;text-align:center;background:#1d2c46;color:#ffd7d7;border-radius:9px;padding:9px;font-size:13px}
+  /* المحتوى */
+  main{flex:1;padding:20px 22px 30px;min-width:0}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .top h1{font-size:20px;margin:0}
+  .top .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .btn{all:unset;cursor:pointer;border-radius:9px;padding:9px 14px;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .btn.blue{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+  .btn.green{background:var(--green);color:#fff;border:0;font-weight:700}
+  .btn.red{background:#fff;color:var(--red);border:1px solid #f3c9c9;font-weight:700}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .stat .lbl{color:var(--muted);font-size:12px;margin-bottom:8px}
+  .stat .val{font-size:22px;font-weight:800}
+  .stat .hint{color:var(--muted);font-size:11px;margin-top:6px}
+  .stat.warn .val{color:var(--amber)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{all:unset;cursor:pointer;padding:7px 14px;border-radius:20px;font-size:12.5px;background:#eef2f9;color:#41536b}
+  .tabs button.on{background:var(--blue);color:#fff;font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:right;color:var(--muted);font-weight:600;font-size:12px;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:11px 8px;border-bottom:1px solid #f1f4fa;white-space:nowrap}
+  tr.sel td{background:#f7faff}
+  .pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  .pill.ok{background:var(--green-soft);color:var(--green)}
+  .pill.rev{background:var(--amber-soft);color:var(--amber)}
+  .pill.rej{background:var(--red-soft);color:var(--red)}
+  .pill.new{background:#eef2f9;color:#41536b}
+  .split{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+  .review h3{margin:0 0 10px;font-size:14px}
+  .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #eef1f7;font-size:12.5px}
+  .kv span{color:var(--muted)}
+  .note{background:#fff8e6;border:1px solid #f7e3ad;color:#7a5a00;border-radius:10px;padding:9px;font-size:11.5px;margin:10px 0}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .empty{color:var(--muted);text-align:center;padding:26px}
+  input[type=number],input[type=password],input[type=email],input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-family:inherit;font-size:13px}
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .login{max-width:360px;margin:80px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}
+  .login h2{margin:0 0 6px;font-size:17px}
+  .login p{color:var(--muted);font-size:12px;margin:0 0 16px}
+  .login label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+  .hide{display:none!important}
+  .toast{position:fixed;bottom:18px;left:18px;background:#0f1b2d;color:#fff;padding:11px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="loginView" class="hide">
+  <div class="login">
+    <h2>لوحة تحكم هالو روم</h2>
+    <p>دخول المالك</p>
+    <label>الإيميل</label><input id="liEmail" type="email" autocomplete="username">
+    <label>الباسورد</label><input id="liPass" type="password" autocomplete="current-password">
+    <div style="margin-top:16px"><button id="liBtn" class="btn blue" style="width:100%;text-align:center">دخول</button></div>
+    <div id="liErr" style="color:#dc2626;font-size:12px;margin-top:10px"></div>
+  </div>
+</div>
+
+<div id="appView" class="app hide">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">H</div>
+      <div><b>Hello Room</b><span>لوحة التحكم</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-s="overview" class="on">نظرة عامة</button>
+      <button data-s="devices">الأجهزة</button>
+      <button data-s="plans">الباقات</button>
+      <button data-s="transfers">التحويلات</button>
+      <button data-s="subs">الاشتراكات</button>
+    </nav>
+    <div class="who">
+      <b id="whoEmail">—</b>
+      مالك هالو روم
+      <button class="out" id="btnOut">تسجيل الخروج</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="pageTitle">نظرة عامة</h1>
+        <div class="sub" id="pageSub">آخر تحديث الآن</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="btnRefresh">تحديث</button>
+        <button class="btn blue" id="btnCsv">تصدير CSV</button>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  var SB="https://odevgisxngsbmmaekxgt.supabase.co";
+  var KEY="sb_publishable_BJr8H37bZc4XpYun1rZfxw_Micf-D0M";
+  var sb=window.supabase.createClient(SB,KEY);
+  var state={section:"overview", transfers:[], filter:"all", sel:null, devices:[], plans:[], subs:[], overview:null};
+  var PLAN={basic:"أساسي",family:"عائلي",pro:"برو"};
+
+  function $(s,r){return (r||document).querySelector(s);}
+  function el(h){var d=document.createElement("div");d.innerHTML=h.trim();return d.firstElementChild;}
+  function money(n){return (n==null?"—":Number(n).toLocaleString("en-US"))+" ج.م";}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function ago(ts){if(!ts)return "ولا مرة";var s=Math.floor((Date.now()-new Date(ts).getTime())/1000);
+    if(s<60)return "قبل "+s+" ثانية";var m=Math.floor(s/60);if(m<60)return "قبل "+m+" دقيقة";
+    var h=Math.floor(m/60);if(h<24)return "قبل "+h+" ساعة";return "قبل "+Math.floor(h/24)+" يوم";}
+  function time(ts){if(!ts)return "—";var d=new Date(ts);
+    return d.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});}
+  function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(function(){t.classList.remove("on");},2600);}
+  function rpc(fn,args){return sb.rpc(fn,args||{}).then(function(r){
+      if(r.error){toast("خطأ: "+(r.error.message||r.error));return null;}
+      return r.data;});}
+
+  /* ---------- الدخول ---------- */
+  function showLogin(){ $("#loginView").classList.remove("hide"); $("#appView").classList.add("hide"); }
+  function showApp(email){ $("#loginView").classList.add("hide"); $("#appView").classList.remove("hide"); $("#whoEmail").textContent=email||"—"; }
+  sb.auth.getSession().then(function(r){
+    var s=r.data&&r.data.session;
+    if(s){showApp(s.user.email);boot();} else showLogin();
+  });
+  $("#liBtn").onclick=function(){
+    var e=$("#liEmail").value.trim(), p=$("#liPass").value;
+    $("#liErr").textContent="";
+    sb.auth.signInWithPassword({email:e,password:p}).then(function(r){
+      if(r.error){$("#liErr").textContent=r.error.message;return;}
+      showApp(r.data.user.email);boot();
+    });
+  };
+  $("#btnOut").onclick=function(){ sb.auth.signOut().then(function(){location.reload();}); };
+
+  /* ---------- التنقل ---------- */
+  $("#nav").onclick=function(e){
+    var b=e.target.closest("button[data-s]"); if(!b)return;
+    [].forEach.call($("#nav").children,function(x){x.classList.remove("on");});
+    b.classList.add("on"); state.section=b.dataset.s; render();
+  };
+  $("#btnRefresh").onclick=function(){loadAll(true);};
+  $("#btnCsv").onclick=exportCsv;
+
+  function boot(){ loadAll(); setInterval(function(){loadAll();},30000); }
+
+  function loadAll(manual){
+    return Promise.all([
+      rpc("pay_admin_overview"),
+      rpc("pay_admin_transfers",{p_limit:100}),
+      rpc("pay_admin_devices"),
+      rpc("pay_admin_plans"),
+      rpc("pay_admin_subscriptions",{p_limit:100})
+    ]).then(function(res){
+      if(res[0]) state.overview=res[0];
+      if(res[1]) state.transfers=res[1].transfers||[];
+      if(res[2]) state.devices=res[2].devices||[];
+      if(res[3]) state.plans=res[3].plans||[];
+      if(res[4]) state.subs=res[4].rooms||[];
+      render();
+      if(manual) toast("اتحدّث");
+    });
+  }
+
+  /* ---------- الكروت ---------- */
+  function renderStats(){
+    var o=state.overview||{};
+    var t=state.transfers||[];
+    var today=new Date(); today.setHours(0,0,0,0);
+    var yest=new Date(today.getTime()-86400000);
+    var todaySum=0, yestSum=0, pending=0, rejected=0;
+    t.forEach(function(x){
+      var d=new Date(x.received_at||x.sms_at||0);
+      if(x.status==="used"&&d>=today) todaySum+=Number(x.amount||0);
+      if(x.status==="used"&&d>=yest&&d<today) yestSum+=Number(x.amount||0);
+      if(x.status==="new") pending++;
+      if(x.status==="suspicious"||x.status==="rejected") rejected++;
+    });
+    var bal=(o.lines&&o.lines[0]&&o.lines[0].balance)||null;
+    var up=o.service_up;
+    $("#stats").innerHTML=[
+      card("محصّل النهاردة",money(todaySum),"من التحويلات المقبولة",false),
+      card("مستنية مراجعة",String(pending),"تحويل محتاج قرارك",true),
+      card("محصّل اليومين اللي فاتوا",money(yestSum),"إجمالي أمس",false),
+      card("رصيد الخط",money(bal),up?"الخدمة شغالة ✓":"آخر إشارة "+ago(o.last_seen_at),!up)
+    ].join("");
+  }
+  function card(l,v,h,warn){return '<div class="stat'+(warn?' warn':'')+'"><div class="lbl">'+l+'</div><div class="val">'+v+'</div><div class="hint">'+h+'</div></div>';}
+
+  /* ---------- الأقسام ---------- */
+  function render(){
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات"};
+    $("#pageTitle").textContent=titles[state.section]||"";
+    $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    renderStats();
+    var v=$("#view");
+    if(state.section==="overview") v.innerHTML=viewOverview();
+    else if(state.section==="devices") v.innerHTML=viewDevices();
+    else if(state.section==="plans") v.innerHTML=viewPlans();
+    else if(state.section==="transfers") v.innerHTML=viewTransfers();
+    else v.innerHTML=viewSubs();
+    bind();
+  }
+
+  function viewOverview(){
+    var o=state.overview||{};
+    var last=state.transfers.slice(0,6);
+    return '<div class="split"><div class="card">'+
+      '<h3 style="margin:0 0 10px;font-size:14px">آخر التحويلات</h3>'+
+      (last.length?transferTable(last,false):'<div class="empty">مفيش تحويلات لسه</div>')+
+      '</div><div class="card">'+
+      '<h3 style="margin:0 0 10px;font-size:14px">حالة الخدمة</h3>'+
+      kv("المحصّل",o.service_up?'<span class="pill ok">شغال</span>':'<span class="pill rej">واقف</span>')+
+      kv("آخر إشارة",ago(o.last_seen_at))+
+      kv("أجهزة مسجلة",String((state.devices||[]).length))+
+      kv("طلبات مفتوحة",String(o.orders_open||0))+
+      kv("تحويلات مشبوهة",String(o.suspicious_count||0))+
+      '</div></div>';
+  }
+  function kv(k,v){return '<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>';}
+
+  function viewDevices(){
+    if(!state.devices.length) return '<div class="card"><div class="empty">مفيش أجهزة مسجلة</div></div>';
+    var rows=state.devices.map(function(d){
+      var st={online:['متصل','ok'],idle:['ساكت','rev'],offline:['مقفول','rej'],stopped:['موقوف','new']}[d.status]||['—','new'];
+      return '<tr><td><b>'+esc(d.phone||'—')+'</b></td><td><span class="pill '+st[1]+'">'+st[0]+'</span></td>'+
+        '<td>'+ago(d.last_seen_at)+'</td><td>'+esc(d.line||'—')+'</td><td>'+(d.transfers||0)+'</td>'+
+        '<td><button class="btn" data-pw="'+d.id+'">'+(d.has_password?'تغيير الباسورد':'إنشاء باسورد')+'</button></td></tr>';
+    }).join("");
+    return '<div class="card"><table><thead><tr><th>الرقم</th><th>الحالة</th><th>آخر إشارة</th><th>الخط</th><th>تحويلات</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  }
+
+  function viewPlans(){
+    var rows=state.plans.map(function(p){
+      var k=p.plan+"|"+p.months;
+      return '<tr><td><b>'+(PLAN[p.plan]||p.plan)+'</b></td><td>'+p.months+' شهر</td>'+
+        '<td><input type="number" data-amt="'+k+'" value="'+p.amount+'" style="width:110px"></td>'+
+        '<td><input type="checkbox" data-act="'+k+'"'+(p.active?' checked':'')+'></td>'+
+        '<td><button class="btn blue" data-save="'+k+'">حفظ</button></td></tr>';
+    }).join("");
+    return '<div class="card"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="note">أي تعديل هنا بيظهر على صفحة الدفع وعلى التطبيق فورًا — مفيش سعر متخزن في الكود.</div></div>';
+  }
+
+  function statusPill(s){
+    if(s==="used") return '<span class="pill ok">مقبولة</span>';
+    if(s==="suspicious") return '<span class="pill rej">مرفوضة</span>';
+    if(s==="rejected") return '<span class="pill rej">مرفوضة</span>';
+    if(s==="new") return '<span class="pill rev">مراجعة</span>';
+    return '<span class="pill new">'+esc(s||"—")+'</span>';
+  }
+  function transferTable(list,withActions){
+    var rows=list.map(function(t){
+      var sel=(state.sel&&state.sel.id===t.id)?' class="sel"':'';
+      return '<tr'+sel+' data-row="'+t.id+'" style="cursor:pointer">'+
+        '<td>'+time(t.received_at||t.sms_at)+'</td>'+
+        '<td>'+esc(t.sender_phone||'—')+'</td>'+
+        '<td><b>'+money(t.amount)+'</b></td>'+
+        '<td>'+esc(t.order_code||'—')+'</td>'+
+        '<td>'+(t.balance_after==null?'—':money(t.balance_after))+'</td>'+
+        '<td>'+statusPill(t.status)+'</td>'+
+        (withActions?'<td><button class="btn" data-pick="'+t.id+'">مراجعة</button></td>':'')+
+        '</tr>';
+    }).join("");
+    return '<table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الطلب</th><th>القبض</th><th>الحالة</th>'+
+      (withActions?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+  }
+
+  function viewTransfers(){
+    var f=state.filter;
+    var list=state.transfers.filter(function(t){
+      if(f==="all")return true;
+      if(f==="rejected")return t.status==="suspicious"||t.status==="rejected";
+      if(f==="review")return t.status==="new";
+      if(f==="ok")return t.status==="used";
+      return true;
+    });
+    var tabs=[["all","الكل"],["rejected","مرفوضة"],["review","مراجعة"],["ok","مقبولة"]].map(function(x){
+      return '<button data-f="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+'</button>';
+    }).join("");
+    return '<div class="split"><div class="card"><div class="tabs">'+tabs+'</div>'+
+      (list.length?transferTable(list,true):'<div class="empty">مفيش تحويلات في الفلتر ده</div>')+
+      '</div><div class="card review">'+reviewPanel()+'</div></div>';
+  }
+
+  function reviewPanel(){
+    var t=state.sel;
+    if(!t) return '<h3>مراجعة يدوية</h3><div class="empty">اختار تحويل من الجدول</div>';
+    var dis=(t.status==="used"||t.status==="rejected")?"disabled":"";
+    return '<h3>مراجعة يدوية</h3>'+
+      kv("من رقم",esc(t.sender_phone||'—'))+
+      kv("المبلغ",money(t.amount))+
+      kv("الطلب",esc(t.order_code||'—'))+
+      kv("الوقت",time(t.received_at||t.sms_at))+
+      kv("الرصيد بعد",t.balance_after==null?'—':money(t.balance_after))+
+      kv("سلسلة الرصيد",t.chain_ok===true?'✓ سليمة':(t.chain_ok===false?'✗ مقطوعة':'—'))+
+      '<div class="note">'+esc(t.reason||"مفيش ملاحظات")+'</div>'+
+      '<div style="font-size:11.5px;color:#6b7a90;max-height:90px;overflow:auto;background:#f8fafd;border-radius:8px;padding:8px">'+esc(t.raw_text||'')+'</div>'+
+      '<div class="actions"><button class="btn green" data-act="approve" '+dis+'>اعتماد</button>'+
+      '<button class="btn red" data-act="reject" '+dis+'>رفض</button></div>';
+  }
+
+  function viewSubs(){
+    if(!state.subs.length) return '<div class="card"><div class="empty">مفيش اشتراكات</div></div>';
+    var rows=state.subs.map(function(r){
+      var until=r.paid_until?new Date(r.paid_until).toLocaleDateString("en-GB"):"—";
+      var st=r.stopped?'<span class="pill new">موقوف</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>');
+      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td><td>'+until+'</td><td>'+st+'</td></tr>';
+    }).join("");
+    return '<div class="card"><table><thead><tr><th>الغرفة</th><th>الباقة</th><th>مدفوع لحد</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  }
+
+  /* ---------- الأحداث ---------- */
+  function bind(){
+    var v=$("#view");
+    v.onclick=function(e){
+      var tab=e.target.closest("[data-f]");
+      if(tab){state.filter=tab.dataset.f;render();return;}
+      var pick=e.target.closest("[data-pick]");
+      if(pick){state.sel=state.transfers.filter(function(t){return t.id===pick.dataset.pick;})[0];render();return;}
+      var row=e.target.closest("[data-row]");
+      if(row&&!e.target.closest("button")){state.sel=state.transfers.filter(function(t){return t.id===row.dataset.row;})[0];render();return;}
+      var save=e.target.closest("[data-save]");
+      if(save){savePrice(save.dataset.save);return;}
+      var pw=e.target.closest("[data-pw]");
+      if(pw){setPassword(pw.dataset.pw);return;}
+      var act=e.target.closest("[data-act]");
+      if(act){review(act.dataset.act);return;}
+    };
+  }
+
+  function savePrice(key){
+    var parts=key.split("|");
+    var amt=$('[data-amt="'+key+'"]').value;
+    var active=$('[data-act="'+key+'"]').checked;
+    rpc("pay_admin_set_price",{p_plan:parts[0],p_months:Number(parts[1]),p_amount:Number(amt),p_active:active}).then(function(r){
+      if(r&&r.ok){toast("اتحفظ ✓");loadAll();}
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+  function setPassword(id){
+    var pw=prompt("اكتب باسورد جديد للجهاز (6 حروف على الأقل):");
+    if(!pw)return;
+    if(pw.length<6){toast("الباسورد قصير");return;}
+    rpc("pay_admin_set_password",{p_device_id:id,p_password:pw}).then(function(r){
+      toast(r&&r.ok?"اتغيّر ✓":"مش قادر");
+      if(r&&r.ok)loadAll();
+    });
+  }
+  function review(action){
+    var t=state.sel; if(!t)return;
+    var room=t.room_id||null;
+    rpc("pay_admin_review",{p_transfer:t.id,p_action:action,p_room:room}).then(function(r){
+      if(r&&r.ok){toast(action==="approve"?"اتعتمد ✓":"اترفض");state.sel=null;loadAll();}
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+
+  function exportCsv(){
+    var rows=[["الوقت","من رقم","المبلغ","الطلب","القبض","الحالة","السبب"]];
+    state.transfers.forEach(function(t){
+      rows.push([time(t.received_at||t.sms_at),t.sender_phone||"",t.amount||"",t.order_code||"",
+                 t.balance_after==null?"":t.balance_after,t.status||"",(t.reason||"").replace(/[\r\n]+/g," ")]);
+    });
+    var csv="\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    a.download="hello-room-transfers-"+new Date().toISOString().slice(0,10)+".csv";
+    a.click();
+  }
+})();
+</script>
+</body>
+</html>
