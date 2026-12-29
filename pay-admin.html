@@ -220,7 +220,7 @@
     var rb=state.balance||{};
     var hasBal=(rb.balance!==null&&rb.balance!==undefined&&rb.balance!=="");
     var balTxt=hasBal?money(rb.balance):"—";
-    var balHint=hasBal?("آخر تحديث "+ago(rb.sms_at)):"لسه مفيش رسالة رصيد من فودافون";
+    var balHint=hasBal?(arMoney(rb.balance)+" · آخر تحديث "+ago(rb.sms_at)):"لسه مفيش رسالة رصيد من فودافون";
     $("#stats").innerHTML=[
       card("محصّل النهاردة",money(todaySum),"من التحويلات المقبولة",false),
       card("مستنية مراجعة",String(pending),"تحويل محتاج قرارك",true),
@@ -406,10 +406,10 @@
         '<td style="font-size:11px;color:#6b7a90;max-width:260px">'+esc(m.raw_text||'')+'</td></tr>';
     }).join("");
     var cards=[
-      card("الرصيد الحقيقي", hasBal?money(w.balance):"—", hasBal?("آخر تحديث "+ago(w.balance_at)):"لسه مفيش رسالة رصيد", !hasBal),
-      card("وارد النهاردة", money(sm.today_in||0), "من رسايل فودافون كاش", false),
-      card("صادر النهاردة", money(sm.today_out||0), "من رسايل فودافون كاش", false),
-      card("وارد / صادر الشهر", money(sm.month_in||0)+" / "+money(sm.month_out||0), "آخر 30 يوم", false)
+      card("الرصيد الحقيقي", hasBal?money(w.balance):"—", hasBal?(arMoney(w.balance)+" · آخر تحديث "+ago(w.balance_at)):"لسه مفيش رسالة رصيد", !hasBal),
+      card("وارد النهاردة", money(sm.today_in||0), arMoney(sm.today_in||0), false),
+      card("صادر النهاردة", money(sm.today_out||0), arMoney(sm.today_out||0), false),
+      card("وارد / صادر الشهر", money(sm.month_in||0)+" / "+money(sm.month_out||0), arMoney(sm.month_in||0)+" وارد · "+arMoney(sm.month_out||0)+" صادر", false)
     ].join("");
     return '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px">'+cards+'</div>'+
       '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
@@ -501,6 +501,46 @@
       if(r&&r.ok){toast(action==="approve"?"اتعتمد ✓":"اترفض");state.sel=null;loadAll();}
       else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
     });
+  }
+
+
+  /* ---------- تحويل الرقم لكلام بالمصري ---------- */
+  var AR_ONES=['','واحد','اتنين','تلاتة','أربعة','خمسة','ستة','سبعة','تمانية','تسعة'];
+  var AR_TEENS=['عشرة','حداشر','اتناشر','تلتاشر','أربعتاشر','خمستاشر','ستاشر','سبعتاشر','تمنتاشر','تسعتاشر'];
+  var AR_TENS=['','','عشرين','تلاتين','أربعين','خمسين','ستين','سبعين','تمنين','تسعين'];
+  var AR_HUNS=['','مية','ميتين','تلتمية','أربعمية','خمسمية','ستمية','سبعمية','تمنمية','تسعمية'];
+  function arUnder100(x){
+    if(x===0) return '';
+    if(x<10) return AR_ONES[x];
+    if(x<20) return AR_TEENS[x-10];
+    var t=Math.floor(x/10), o=x%10;
+    return o?(AR_ONES[o]+' و'+AR_TENS[t]):AR_TENS[t];
+  }
+  function arUnder1000(x){
+    var h=Math.floor(x/100), r=x%100, out='';
+    if(h) out=AR_HUNS[h];
+    if(r) out = out? (out+' و'+arUnder100(r)) : arUnder100(r);
+    return out;
+  }
+  function arInt(n){
+    n=Math.floor(n);
+    if(n===0) return '';
+    var parts=[];
+    var mil=Math.floor(n/1000000), th=Math.floor((n%1000000)/1000), rest=n%1000;
+    if(mil){ parts.push(mil===1?'مليون':(mil===2?'مليونين':(arUnder1000(mil)+' مليون'))); }
+    if(th){ parts.push(th===1?'ألف':(th===2?'ألفين':(th<=10?(arUnder1000(th)+' آلاف'):(arUnder1000(th)+' ألف')))); }
+    if(rest){ parts.push(arUnder1000(rest)); }
+    return parts.join(' و');
+  }
+  function arMoney(v){
+    if(v===null||v===undefined||isNaN(v)) return '';
+    var n=Math.round(Number(v)*100)/100;
+    var g=Math.floor(n), p=Math.round((n-g)*100);
+    var out=[];
+    if(g===0&&p===0) return 'صفر جنيه';
+    if(g===1) out.push('جنيه'); else if(g===2) out.push('جنيهين'); else if(g>0) out.push(arInt(g)+' جنيه');
+    if(p===1) out.push('قرش'); else if(p===2) out.push('قرشين'); else if(p>0) out.push(arInt(p)+' قرش');
+    return out.join(' و');
   }
 
   /* ---------- رمز التأكيد ---------- */
