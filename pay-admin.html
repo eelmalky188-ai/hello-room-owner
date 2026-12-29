@@ -99,6 +99,7 @@
       <button data-s="plans">الباقات</button>
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
+      <button data-s="codes">أكواد التفعيل</button>
     </nav>
     <div class="who">
       <b id="whoEmail">—</b>
@@ -182,8 +183,9 @@
       rpc("pay_admin_transfers",{p_limit:100}),
       rpc("pay_admin_devices"),
       rpc("pay_admin_plans"),
-      rpc("pay_admin_subscriptions",{p_limit:100}),
-      rpc("pay_admin_balance")
+      rpc("pay_admin_rooms2",{p_limit:200}),
+      rpc("pay_admin_balance"),
+      rpc("pay_admin_codes",{p_limit:200})
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
       if(res[1]) state.transfers=res[1].transfers||[];
@@ -191,6 +193,7 @@
       if(res[3]) state.plans=res[3].plans||[];
       if(res[4]) state.subs=res[4].rooms||[];
       if(res[5]) state.balance=res[5];
+      if(res[6]&&res[6].ok){ state.codes=res[6].codes||[]; state.codeStats=res[6].stats||{}; }
       render();
       if(manual) toast("اتحدّث");
     });
@@ -226,7 +229,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -235,6 +238,7 @@
     else if(state.section==="devices") v.innerHTML=viewDevices();
     else if(state.section==="plans") v.innerHTML=viewPlans();
     else if(state.section==="transfers") v.innerHTML=viewTransfers();
+    else if(state.section==="codes") v.innerHTML=viewCodes();
     else v.innerHTML=viewSubs();
     bind();
   }
@@ -342,15 +346,42 @@
     if(!state.subs.length) return '<div class="card"><div class="empty">مفيش اشتراكات</div></div>';
     var rows=state.subs.map(function(r){
       var until=r.paid_until?new Date(r.paid_until).toLocaleDateString("en-GB"):"—";
-      var st=r.stopped?'<span class="pill new">موقوف</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>');
-      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td><td>'+until+'</td><td>'+st+'</td>'+
+      var st=r.stopped?'<span class="pill new">موقوف</span>':(r.vip?'<span class="pill ok">VIP</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>'));
+      var src=r.vip?'<span class="pill ok">VIP</span>':'<span class="pill rev">'+esc(r.source||"—")+'</span>';
+      var days=r.vip?'مفتوح':((r.active&&r.days_left!=null)?(r.days_left+' يوم'):'—');
+      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td>'+
+        '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
+        '<td>'+until+'</td><td>'+days+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> '+
         '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
     }).join("");
-    return '<div class="card"><table><thead><tr><th>الغرفة</th><th>الباقة</th><th>مدفوع لحد</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-      '<div class="note">«تفعيل بسعر» بيفعّل الاشتراك فورًا من غير دفع، و«VIP مفتوح» بيفتح الاشتراك من غير حد. كل زرار بيطلب رمز التأكيد.</div></div>';
+    return '<div class="card"><table><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
+  }
+
+  function viewCodes(){
+    var st=state.codeStats||{};
+    var cards=[["إجمالي الأكواد",st.total||0],["شغالة",st.active||0],["منتهية/خلصت",st.expired||0],["موقوفة",st.stopped||0]]
+      .map(function(x){return card(x[0],String(x[1]),"",false);}).join("");
+    var rows=(state.codes||[]).map(function(c){
+      var pill={active:'<span class="pill ok">شغال</span>',stopped:'<span class="pill new">موقوف</span>',expired:'<span class="pill rej">منتهي</span>',used_up:'<span class="pill rej">خلص أجهزته</span>'}[c.status]||esc(c.status);
+      var exp=c.expires_at?new Date(c.expires_at).toLocaleDateString("en-GB"):"—";
+      return '<tr><td style="font-family:monospace;font-weight:700">'+esc(c.code)+'</td><td>'+c.days+'</td>'+
+        '<td>'+c.used_devices+' / '+c.max_devices+'</td><td>'+time(c.created_at)+'</td><td>'+exp+'</td><td>'+pill+'</td>'+
+        '<td style="white-space:nowrap">'+
+        (c.active?'<button class="btn" data-cstop="'+c.id+'">إيقاف</button> ':'<button class="btn green" data-cstart="'+c.id+'">تشغيل</button> ')+
+        '<button class="btn red" data-cdel="'+c.id+'">حذف</button></td></tr>';
+    }).join("");
+    return '<div class="card" style="margin-bottom:14px"><h3>إصدار كود جديد</h3>'+
+      '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
+      '<div><div class="lbl">عدد الأيام</div><input id="cDays" type="number" value="30" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">عدد الأجهزة</div><input id="cDev" type="number" value="1" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<button class="btn blue" id="cCreate">إنشاء كود</button></div>'+
+      '<div class="note">الكود بيطلع بالشكل HR-XXXX-XXXX وسهل يتكتب. كل كود بيتقفل بعدد الأجهزة المحددة ومينفعش يتحول لنفس الغرفة مرتين.</div></div>'+
+      '<div id="stats" style="margin-bottom:14px">'+cards+'</div>'+
+      '<div class="card">'+(rows?'<table><thead><tr><th>الكود</th><th>الأيام</th><th>الأجهزة</th><th>اتعمل</th><th>ينتهي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">مفيش أكواد لسه</div>')+'</div>';
   }
 
   /* ---------- الأحداث ---------- */
@@ -363,6 +394,13 @@
       if(tok){approveTransfer(tok.dataset.tok);return;}
       var tdel=e.target.closest("[data-tdel]");
       if(tdel){deleteTransfer(tdel.dataset.tdel);return;}
+      var cstop=e.target.closest("[data-cstop]");
+      if(cstop){setCodeActive(cstop.dataset.cstop,false);return;}
+      var cstart=e.target.closest("[data-cstart]");
+      if(cstart){setCodeActive(cstart.dataset.cstart,true);return;}
+      var cdel=e.target.closest("[data-cdel]");
+      if(cdel){deleteCode(cdel.dataset.cdel);return;}
+      if(e.target.id==="cCreate"){createCode();return;}
       var drej=e.target.closest("[data-delrej]");
       if(drej){deleteRejected();return;}
       var aroom=e.target.closest("[data-actroom]");
@@ -480,6 +518,28 @@
     rpc("pay_admin_delete_rejected",{}).then(function(r){
       if(r&&r.ok){ toast("اتمسح "+(r.deleted||0)+" ✓"); loadAll(); }
       else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+
+  function createCode(){
+    var d=Number($("#cDays").value), n=Number($("#cDev").value);
+    if(!(d>0)||!(n>0)){ toast("اكتب أيام وأجهزة صح"); return; }
+    rpc("pay_admin_code_create",{p_days:d,p_max_devices:n,p_expires_at:null}).then(function(r){
+      if(r&&r.ok){ toast("الكود: "+r.code); loadAll(); }
+      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    });
+  }
+  function setCodeActive(id,on){
+    rpc("pay_admin_code_set_active",{p_id:id,p_active:on}).then(function(r){
+      if(r&&r.ok){ toast(on?"اتشغّل ✓":"اتوقف"); loadAll(); }
+      else toast("مش قادر");
+    });
+  }
+  function deleteCode(id){
+    if(!confirm("حذف الكود نهائيًا؟")) return;
+    rpc("pay_admin_code_delete",{p_id:id}).then(function(r){
+      if(r&&r.ok){ toast("اتمسح ✓"); loadAll(); }
+      else toast("مش قادر");
     });
   }
 
