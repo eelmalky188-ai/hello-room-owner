@@ -106,6 +106,7 @@
 
   function mount() {
     if (started) return; started = true;
+    if (document.getElementById("payCard")) return;
     var panel = document.getElementById("panel");
     if (!panel) { started = false; return; }
     card = build();
