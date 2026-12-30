@@ -61,7 +61,8 @@
   .tbl-wallet th:nth-child(5){width:80px}
   .tbl-wallet th:nth-child(6){width:15%}
   .tbl-subs th:nth-child(1){width:14%}
-  .tbl-subs th:nth-child(9){width:26%}
+  .tbl-subs th:nth-child(7){width:11%}
+  .tbl-subs th:nth-child(10){width:24%}
   .tbl-codes th:nth-child(1){width:22%}
   .tbl-codes th:nth-child(7){width:22%}
   th{text-align:right;color:var(--muted);font-weight:600;font-size:12px;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -370,15 +371,19 @@
       var st=r.stopped?'<span class="pill new">موقوف</span>':(r.vip?'<span class="pill ok">VIP</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>'));
       var src=r.vip?'<span class="pill ok">VIP</span>':'<span class="pill rev">'+esc(r.source||"—")+'</span>';
       var days=r.vip?'مفتوح':((r.active&&r.days_left!=null)?(r.days_left+' يوم'):'—');
+      var trial = r.trial_active
+        ? '<span class="pill ok">فاضل '+r.trial_days_left+' من '+r.trial_days+' يوم</span>'
+        : '<span class="pill rej">خلصت</span>';
       return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td>'+
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
-        '<td>'+until+'</td><td>'+days+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
+        '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
+        '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
         '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> '+
         '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
     }).join("");
-    return '<div class="card"><div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    return '<div class="card"><div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
       '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
   }
 
@@ -477,6 +482,8 @@
       if(cp){copyCode(cp.dataset.copy,cp);return;}
       var drej=e.target.closest("[data-delrej]");
       if(drej){deleteRejected();return;}
+      var trb=e.target.closest("[data-trial]");
+      if(trb){trialRoom(trb.dataset.trial);return;}
       var aroom=e.target.closest("[data-actroom]");
       if(aroom){activateRoom(aroom.dataset.actroom);return;}
       var vip=e.target.closest("[data-vip]");
@@ -598,6 +605,28 @@
       return rpc("pay_admin_activate_room",{p_room:id,p_amount:a,p_days:d,p_code:code,p_note:"تفعيل يدوي من اللوحة"});
     });
   }
+  function trialRoom(id){
+    var r=(state.subs||[]).filter(function(x){return x.id===id;})[0]||{};
+    var cur=r.trial_days||30;
+    var left=r.trial_active?(r.trial_days_left||0):0;
+    var v=prompt("الفترة المجانية للغرفة "+roomName(id)+"\nالحالي: "+cur+" يوم (فاضل "+left+")\n\nاكتب عدد الأيام الجديد، أو 0 لإنهاء الفترة المجانية:", String(cur));
+    if(v===null) return;
+    var d=Number(v);
+    if(isNaN(d)||d<0||d>365){ toast("عدد أيام غير صحيح (0 إلى 365)"); return; }
+    if(d===0){
+      withCode("إنهاء الفترة المجانية للغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+        return rpc("pay_admin_end_trial",{p_room:id,p_code:code});
+      });
+      return;
+    }
+    withCode("تعيين الفترة المجانية "+d+" يوم للغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+      if(d>cur){
+        return rpc("pay_admin_extend_trial",{p_room:id,p_add_days:d-cur,p_code:code});
+      }
+      return rpc("pay_admin_set_trial",{p_room:id,p_days:d,p_code:code,p_restart:false});
+    });
+  }
+
   function vipRoom(id){
     withCode("فتح VIP للغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
       return rpc("pay_admin_room_vip",{p_room:id,p_on:true,p_code:code});
