@@ -428,7 +428,7 @@
       var st={online:['متصل','ok'],idle:['ساكت','rev'],offline:['مقفول','rej'],stopped:['موقوف','new']}[d.status]||['—','new'];
       return '<tr><td><b>'+esc(d.phone||'—')+'</b></td><td><span class="pill '+st[1]+'">'+st[0]+'</span></td>'+
         '<td>'+ago(d.last_seen_at)+'</td><td>'+esc(d.line||'—')+'</td><td>'+(d.transfers||0)+'</td>'+
-        '<td><button class="btn" data-pw="'+d.id+'">'+(d.has_password?'تغيير الباسورد':'إنشاء باسورد')+'</button></td></tr>';
+        '<td><button class="btn" data-pw="'+d.id+'">'+(d.has_password?'تغيير الباسورد':'إنشاء باسورد')+'</button> <button class="btn '+(d.active?'red':'blue')+'" data-dact="'+d.id+'">'+(d.active?'إيقاف':'تفعيل')+'</button></td></tr>';
     }).join("");
     return '<div class="card"><div class="tw"><table><thead><tr><th>الرقم</th><th>الحالة</th><th>آخر إشارة</th><th>الخط</th><th>تحويلات</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
@@ -893,9 +893,19 @@
       if(save){savePrice(save.dataset.save);return;}
       var pw=e.target.closest("[data-pw]");
       if(pw){setPassword(pw.dataset.pw);return;}
+      var dact=e.target.closest("[data-dact]");
+      if(dact){setDeviceActive(dact.dataset.dact);return;}
       var act=e.target.closest("[data-act]");
       if(act){review(act.dataset.act);return;}
     };
+  }
+
+  function setDeviceActive(id){
+    var d=(state.devices||[]).filter(function(x){return x.id===id;})[0];
+    var next=!(d&&d.active);
+    withCode((next?"تفعيل":"إيقاف")+" جهاز الكوليكتور — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_device_set_active",{p_device:id,p_active:next,p_code:code});
+    });
   }
 
   function savePrice(key){
