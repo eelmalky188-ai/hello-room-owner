@@ -152,10 +152,11 @@
   var sb=window.supabase.createClient(SB,KEY);
   var state={section:"overview", transfers:[], filter:"all", sel:null, devices:[], plans:[], subs:[], overview:null};
   var PLAN={basic:"أساسي",family:"عائلي",pro:"برو"};
+  function planName(p){ return (p&&(p.label_ar||p.label))||PLAN[p&&p.plan]||(p&&p.plan)||''; }
   function planLabel(r){
     if(r.vip) return '<span class="pill ok">VIP</span>';
     var paid=r.paid_until&&new Date(r.paid_until)>new Date();
-    var nm=PLAN[r.plan_paid]||r.plan_paid||'';
+    var nm=r.plan_label||PLAN[r.plan_paid]||r.plan_paid||'';
     if(paid) return '<span class="pill ok">'+(nm?('خطة '+esc(nm)):'مدفوع')+'</span>';
     if(r.trial_active) return '<span class="pill new">فترة مجانية</span>';
     return '<span class="pill rej">مش مشترك</span>';
@@ -341,15 +342,60 @@
   }
 
   function viewPlans(){
-    var rows=state.plans.map(function(p){
+    var rows=(state.plans||[]).map(function(p){
       var k=p.plan+"|"+p.months;
-      return '<tr><td><b>'+(PLAN[p.plan]||p.plan)+'</b></td><td>'+p.months+' شهر</td>'+
+      return '<tr><td><b>'+esc(planName(p))+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(p.plan)+'</div></td>'+
+        '<td>'+p.months+' شهر</td>'+
         '<td><input type="number" data-amt="'+k+'" value="'+p.amount+'" style="width:110px"></td>'+
+        '<td><input type="number" data-dev="'+k+'" value="'+(p.max_devices||3)+'" style="width:80px"> <button class="btn" data-pdev="'+k+'">حفظ</button></td>'+
         '<td><input type="checkbox" data-act="'+k+'"'+(p.active?' checked':'')+'></td>'+
-        '<td><button class="btn blue" data-save="'+k+'">حفظ</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn blue" data-save="'+k+'">حفظ السعر</button> '+
+        '<button class="btn red" data-pdel="'+k+'">حذف</button></td></tr>';
     }).join("");
-    return '<div class="card"><div class="tw"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-      '<div class="note">أي تعديل هنا بيظهر على صفحة الدفع وعلى التطبيق فورًا — مفيش سعر متخزن في الكود.</div></div>';
+    return '<div class="card"><div class="tw"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>عدد الأجهزة المسموح</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش باقات</td></tr>')+'</tbody></table></div>'+
+      '<div class="note">أي تعديل هنا بيظهر على صفحة الدفع وعلى التطبيق فورًا — مفيش سعر ولا عدد أجهزة متخزن في الكود. الحذف بيشيل الباقة من العرض للجديد بس، والغرف المشتركة فيها بتفضل شغالة لحد آخر مدتها.</div></div>'+
+      '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">إضافة باقة</h3>'+
+      '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
+      '<div><div class="lbl">اسم الباقة</div><input id="pName" placeholder="مثال: جولد" style="width:170px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">السعر (ج.م)</div><input id="pPrice" type="number" placeholder="150" style="width:120px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">عدد الشهور</div><input id="pMonths" type="number" value="1" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">عدد الأجهزة</div><input id="pDev" type="number" value="3" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<button class="btn green" id="pAdd">إضافة باقة</button></div>'+
+      '<div class="note">عدد الأجهزة هو الحد الكلي للغرفة على الباقة دي (أساسي 3 / عائلي 5 / برو 7). الحد بيتطبق على الأجهزة الجديدة اللي بتحاول تنضم — الأجهزة الشغالة حاليًا مبتتقفلش.</div></div>';
+  }
+
+  function addPlan(){
+    var name=(($("#pName")||{}).value||"").trim();
+    var price=Number((($("#pPrice")||{}).value)||0);
+    var months=Number((($("#pMonths")||{}).value)||0);
+    var dev=Number((($("#pDev")||{}).value)||0);
+    if(!name){toast("اكتب اسم الباقة");return;}
+    if(!(price>0)){toast("السعر غلط");return;}
+    if(!(months>0)){toast("عدد الشهور غلط");return;}
+    if(!(dev>0)){toast("عدد الأجهزة غلط");return;}
+    withCode("إضافة باقة «"+name+"» — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_plan_add",{p_label:name,p_months:months,p_amount:price,p_max_devices:dev,p_code:code});
+    });
+  }
+  function deletePlan(key){
+    var parts=key.split("|");
+    var p=(state.plans||[]).filter(function(x){return x.plan===parts[0]&&String(x.months)===parts[1];})[0]||{plan:parts[0]};
+    var nm=planName(p)||parts[0];
+    if(!confirm("حذف باقة «"+nm+"» لمدة "+parts[1]+" شهر من العرض؟ — الغرف المشتركة فيها هتفضل شغالة لحد آخر مدتها.")) return;
+    withCode("حذف باقة «"+nm+"» ("+parts[1]+" شهر) — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_plan_delete",{p_plan:parts[0],p_months:Number(parts[1]),p_code:code});
+    });
+  }
+  function setPlanDevices(key){
+    var parts=key.split("|");
+    var inp=document.querySelector('[data-dev="'+key+'"]');
+    var n=inp?Number(inp.value):0;
+    if(!(n>0)){toast("عدد الأجهزة غلط");return;}
+    var p=(state.plans||[]).filter(function(x){return x.plan===parts[0]&&String(x.months)===parts[1];})[0]||{plan:parts[0]};
+    withCode("عدد أجهزة باقة «"+(planName(p)||parts[0])+"» = "+n+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_set_plan_devices",{p_plan:parts[0],p_max_devices:n,p_code:code});
+    });
   }
 
   function statusPill(s){
@@ -435,7 +481,7 @@
     return s.toLowerCase().indexOf(q)>=0;
   }
   function subsRows(list){
-    if(!list.length) return '<tr><td colspan="10" style="text-align:center;color:#6b7a90;padding:18px">مفيش غرفة بالرقم أو الاسم ده</td></tr>';
+    if(!list.length) return '<tr><td colspan="11" style="text-align:center;color:#6b7a90;padding:18px">مفيش غرفة بالرقم أو الاسم ده</td></tr>';
     return list.map(subRow).join("");
   }
   function subRow(r){
@@ -448,6 +494,7 @@
         : '<span class="pill rej">خلصت</span>';
       return '<tr><td><b>'+esc(r.name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(subRef(r))+'</div>'+
         (subOwner(r)?'<div style="font-size:11px;color:#6b7a90">صاحب الغرفة: '+esc(subOwner(r))+'</div>':'')+'</td><td>'+planLabel(r)+'</td>'+
+        '<td style="white-space:nowrap">'+(r.used_devices==null?'—':r.used_devices)+' / '+(r.max_phones==null?'—':r.max_phones)+'</td>'+
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
@@ -466,7 +513,7 @@
       '<button class="btn blue" data-qgo="subs">بحث</button>'+
       '<span style="font-size:12px;color:#6b7a90" id="qSubsCount">'+state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}).length+' من '+state.subs.length+'</span>'+
     '</div>'+
-    '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
+    '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>الأجهزة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
       '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «الباقة» من آخر دفعة مؤكدة بس (مفيش دفعة = مفيش خطة)، و«دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
   }
 
@@ -592,6 +639,11 @@
       if(pick){state.sel=state.transfers.filter(function(t){return t.id===pick.dataset.pick;})[0];render();return;}
       var row=e.target.closest("[data-row]");
       if(row&&!e.target.closest("button")){state.sel=state.transfers.filter(function(t){return t.id===row.dataset.row;})[0];render();return;}
+      var pdel=e.target.closest("[data-pdel]");
+      if(pdel){deletePlan(pdel.dataset.pdel);return;}
+      var pdev=e.target.closest("[data-pdev]");
+      if(pdev){setPlanDevices(pdev.dataset.pdev);return;}
+      if(e.target.id==="pAdd"){addPlan();return;}
       var save=e.target.closest("[data-save]");
       if(save){savePrice(save.dataset.save);return;}
       var pw=e.target.closest("[data-pw]");
