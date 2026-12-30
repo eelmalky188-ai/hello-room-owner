@@ -201,7 +201,44 @@
   $("#btnRefresh").onclick=function(){loadAll(true);};
   $("#btnCsv").onclick=exportCsv;
 
-  function boot(){ loadAll(); setInterval(function(){loadAll();},30000); }
+  var SEC_RPC={
+    overview:[["pay_admin_overview"],["pay_admin_balance"],["pay_admin_transfers",{p_limit:100}]],
+    devices:[["pay_admin_devices"]],
+    plans:[["pay_admin_plans"]],
+    transfers:[["pay_admin_transfers",{p_limit:100}],["pay_admin_overview"]],
+    subs:[["pay_admin_rooms2",{p_limit:200}]],
+    codes:[["pay_admin_codes",{p_limit:200}]],
+    wallet:[["pay_admin_wallet",{p_limit:300}]]
+  };
+  function applyRes(fn,res){
+    if(!res) return;
+    if(fn==="pay_admin_overview") state.overview=res;
+    else if(fn==="pay_admin_transfers") state.transfers=res.transfers||[];
+    else if(fn==="pay_admin_devices") state.devices=res.devices||[];
+    else if(fn==="pay_admin_plans") state.plans=res.plans||[];
+    else if(fn==="pay_admin_rooms2") state.subs=res.rooms||[];
+    else if(fn==="pay_admin_balance") state.balance=res;
+    else if(fn==="pay_admin_codes"&&res.ok){ state.codes=res.codes||[]; state.codeStats=res.stats||{}; }
+    else if(fn==="pay_admin_wallet"&&res.ok){ state.wallet=res; }
+  }
+  function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet]); }
+  function busyTyping(){
+    var m=$("#codeModal"); if(m&&!m.classList.contains("hide")) return true;
+    var ae=document.activeElement;
+    if(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"||ae.tagName==="SELECT")) return true;
+    return false;
+  }
+  function quietRefresh(){
+    if(document.hidden) return;
+    if(busyTyping()) return;
+    var list=SEC_RPC[state.section]||SEC_RPC.overview;
+    Promise.all(list.map(function(x){ return rpc(x[0], x[1]||{}); })).then(function(res){
+      var before=sig();
+      list.forEach(function(x,i){ applyRes(x[0], res[i]); });
+      if(sig()!==before) render();
+    }).catch(function(){});
+  }
+  function boot(){ loadAll(); setInterval(quietRefresh,10000); }
 
   function loadAll(manual){
     return Promise.all([
