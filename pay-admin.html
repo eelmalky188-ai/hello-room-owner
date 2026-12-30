@@ -199,6 +199,9 @@
       <button data-s="plans">الباقات</button>
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
+      <button data-s="company">مقارنة مع الشركة</button>
+      <button data-s="cuts">جدولة القطع</button>
+      <button data-s="apps">التطبيقات المحجوبة</button>
       <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button><button data-s="updates">التحديثات</button><button data-s="kb">معرفة البوت</button>
     </nav>
     <div class="who">
@@ -234,6 +237,8 @@
   var sb=window.supabase.createClient(SB,KEY);
   var state={section:"overview", transfers:[], filter:"all", sel:null, devices:[], plans:[], subs:[], overview:null};
   var PLAN={basic:"أساسي",family:"عائلي",pro:"برو"};
+  var DAYS=["الأحد","الاتنين","التلاتا","الأربع","الخميس","الجمعة","السبت"];
+  state.company=[]; state.cutsRoom=null; state.cuts=[]; state.appsRoom=null; state.appsDevice=null; state.apps=[]; state.appsDevices=[];
   function planName(p){ return (p&&(p.label_ar||p.label))||PLAN[p&&p.plan]||(p&&p.plan)||''; }
   function planLabel(r){
     if(r.vip) return '<span class="pill ok">VIP</span>';
@@ -280,6 +285,9 @@
     var b=e.target.closest("button[data-s]"); if(!b)return;
     [].forEach.call($("#nav").children,function(x){x.classList.remove("on");});
     b.classList.add("on"); state.section=b.dataset.s; render();
+    if(state.section==="company") loadCompany();
+    else if(state.section==="cuts") loadCuts();
+    else if(state.section==="apps") loadApps();
   };
   $("#btnRefresh").onclick=function(){loadAll(true);};
   $("#btnCsv").onclick=exportCsv;
@@ -387,7 +395,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",company:"مقارنة مع الشركة",cuts:"جدولة القطع",apps:"التطبيقات المحجوبة",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -397,6 +405,9 @@
     else if(state.section==="devices") v.innerHTML=safe(viewDevices);
     else if(state.section==="plans") v.innerHTML=safe(viewPlans);
     else if(state.section==="transfers") v.innerHTML=safe(viewTransfers);
+    else if(state.section==="company") v.innerHTML=safe(viewCompany);
+    else if(state.section==="cuts") v.innerHTML=safe(viewCuts);
+    else if(state.section==="apps") v.innerHTML=safe(viewApps);
     else if(state.section==="wallet") v.innerHTML=safe(viewWallet);
     else if(state.section==="support") v.innerHTML=safe(viewSupport);
     else if(state.section==="updates") v.innerHTML=safe(viewUpdates);
@@ -895,6 +906,13 @@
       if(pw){setPassword(pw.dataset.pw);return;}
       var dact=e.target.closest("[data-dact]");
       if(dact){setDeviceActive(dact.dataset.dact);return;}
+      var co=e.target.closest("[data-co-save]");
+      if(co){saveCompany(co.dataset.coSave);return;}
+      var cd=e.target.closest("[data-cut-del]");
+      if(cd){delCut(cd.dataset.cutDel);return;}
+      var ct=e.target.closest("[data-cut-toggle]");
+      if(ct){toggleCut(ct.dataset.cutToggle,ct.dataset.cutOn==="1");return;}
+      if(e.target.id==="cutAddBtn"){addCut();return;}
       var act=e.target.closest("[data-act]");
       if(act){review(act.dataset.act);return;}
     };
@@ -907,6 +925,93 @@
       return rpc("pay_admin_device_set_active",{p_device:id,p_active:next,p_code:code});
     });
   }
+
+
+  /* ---------- 0.22.0 ---------- */
+  function withCodeX(t,f,a){askCode(t).then(function(c){if(c===null)return;f(c).then(function(r){if(r&&r.ok){toast("تم ✓");(a||function(){})();}else if(r&&r.error==="bad_code"){toast("الرمز غلط");withCodeX(t,f,a);}else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));});});}
+  function loadCompany(){rpc("pay_admin_company").then(function(r){state.company=(r&&r.ok)?(r.rooms||[]):[];render();});}
+  function loadCuts(){if(!state.cutsRoom&&state.subs.length)state.cutsRoom=state.subs[0].id;if(!state.cutsRoom){state.cuts=[];render();return;}rpc("pay_admin_room_devices",{p_room:state.cutsRoom}).then(function(d){state.appsDevices=(d&&d.ok)?(d.devices||[]):[];rpc("cut_list",{p_room:state.cutsRoom}).then(function(r){state.cuts=(r&&r.ok)?(r.schedules||[]):[];render();});});}
+  function loadApps(){if(!state.appsRoom&&state.subs.length)state.appsRoom=state.subs[0].id;if(!state.appsRoom){state.apps=[];state.appsDevices=[];render();return;}rpc("pay_admin_room_devices",{p_room:state.appsRoom}).then(function(r){state.appsDevices=(r&&r.ok)?(r.devices||[]):[];var ids=state.appsDevices.map(function(d){return d.device_id;});if(!state.appsDevice||ids.indexOf(state.appsDevice)<0)state.appsDevice=ids[0]||null;if(state.appsDevice){rpc("apps_list",{p_device:state.appsDevice}).then(function(x){state.apps=(x&&x.ok)?(x.apps||[]):[];render();});}else{state.apps=[];render();}});}
+  function roomOpts(s){return (state.subs||[]).map(function(r){return '<option value="'+r.id+'"'+(r.id===s?' selected':'')+'>'+esc(r.name||r.id)+'</option>';}).join("");}
+  function viewCompany(){
+    var rows=(state.company||[]).map(function(c){
+      var rec=c.recorded_at?new Date(c.recorded_at).toLocaleString("en-GB"):"—";
+      return '<tr><td><b>'+esc(c.room_name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(c.code||'')+'</div></td>'+
+        '<td><input type="number" step="0.1" data-co-rem="'+c.room_id+'" value="'+(c.remaining_gb==null?'':c.remaining_gb)+'" style="width:100px"></td>'+
+        '<td><input type="number" step="1" data-co-tot="'+c.room_id+'" value="'+(c.total_gb==null?'':c.total_gb)+'" style="width:90px"></td>'+
+        '<td><input type="number" min="1" max="31" data-co-day="'+c.room_id+'" value="'+(c.renewal_day==null?'':c.renewal_day)+'" style="width:70px"></td>'+
+        '<td>'+(c.stale?'<span class="pill rej">قديم</span>':'<span class="pill ok">حديث</span>')+'<div style="font-size:11px;color:#6b7a90">'+rec+'</div></td>'+
+        '<td><button class="btn blue" data-co-save="'+c.room_id+'">حفظ</button></td></tr>';
+    }).join("");
+    return '<div class="card"><div class="tw"><table><thead><tr><th>البيت</th><th>الباقي عند الشركة (جيجا)</th><th>حجم الباقة</th><th>يوم التجديد</th><th>آخر قراءة</th><th></th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش غرف</td></tr>')+'</tbody></table></div>'+
+      '<div class="note">القراءة الأقدم من 7 أيام بتتعلم «قديم». الحفظ بياخد رمز التأكيد.</div></div>';
+  }
+  function saveCompany(id){
+    var rem=$('[data-co-rem="'+id+'"]').value,tot=$('[data-co-tot="'+id+'"]').value,day=$('[data-co-day="'+id+'"]').value;
+    withCodeX("تحديث قراءة الشركة — اكتب رمز التأكيد",function(code){
+      return rpc("company_reading_set_pin",{p_room:id,p_remaining_gb:rem===""?null:Number(rem),p_total_gb:tot===""?null:Number(tot),p_renewal_day:day===""?null:Number(day),p_code:code});
+    },loadCompany);
+  }
+  function viewCuts(){
+    var devs=(state.appsDevices||[]);
+    var rows=(state.cuts||[]).map(function(c){
+      return '<tr><td>'+esc(c.label||'—')+'</td><td>'+((c.days||[]).map(function(d){return DAYS[d];}).join(" "))+'</td>'+
+        '<td style="direction:ltr">'+String(c.from_time||'').slice(0,5)+' → '+String(c.to_time||'').slice(0,5)+'</td>'+
+        '<td>'+(c.device_id?'جهاز':'البيت كله')+'</td>'+
+        '<td>'+(c.enabled?'<span class="pill ok">مفعّل</span>':'<span class="pill rej">موقوف</span>')+'</td>'+
+        '<td><button class="btn" data-cut-toggle="'+c.id+'" data-cut-on="'+(c.enabled?'0':'1')+'">'+(c.enabled?'إيقاف':'تفعيل')+'</button> '+
+        '<button class="btn red" data-cut-del="'+c.id+'">حذف</button></td></tr>';
+    }).join("");
+    return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'+
+      '<b>البيت:</b><select data-cuts-room style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit">'+roomOpts(state.cutsRoom)+'</select></div>'+
+      '<div class="tw"><table><thead><tr><th>الاسم</th><th>الأيام</th><th>من → لـ</th><th>النطاق</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش مواعيد</td></tr>')+'</tbody></table></div></div>'+
+      '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">إضافة ميعاد</h3><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'+
+      '<div><div class="lbl">النطاق</div><select id="cutDev" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit"><option value="">البيت كله</option>'+devs.map(function(d){return '<option value="'+d.device_id+'">'+esc(d.name||'')+'</option>';}).join("")+'</select></div>'+
+      '<div><div class="lbl">من</div><input id="cutFrom" type="time" value="22:00" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">لـ</div><input id="cutTo" type="time" value="06:00" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">الاسم</div><input id="cutLabel" placeholder="مثال: ليل" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;width:150px"></div>'+
+      '<div><div class="lbl">الأيام</div><div id="cutDays" style="display:flex;gap:6px;flex-wrap:wrap">'+DAYS.map(function(n,i){return '<label style="font-size:12px"><input type="checkbox" data-cutday="'+i+'"'+(i===0?' checked':'')+'> '+n+'</label>';}).join("")+'</div></div>'+
+      '<div><button class="btn green" id="cutAddBtn">إضافة</button></div></div></div>';
+  }
+  function addCut(){
+    var room=state.cutsRoom;if(!room){toast("اختار بيت");return;}
+    var days=[].slice.call(document.querySelectorAll("[data-cutday]")).filter(function(x){return x.checked;}).map(function(x){return Number(x.dataset.cutday);});
+    if(!days.length){toast("اختار يوم واحد على الأقل");return;}
+    var dev=$("#cutDev").value||null,from=$("#cutFrom").value,to=$("#cutTo").value,label=$("#cutLabel").value;
+    if(!from||!to){toast("اكتب الوقت");return;}
+    withCodeX("إضافة ميعاد قطع — اكتب رمز التأكيد",function(code){return rpc("cut_add_pin",{p_room:room,p_device:dev,p_days:days,p_from:from,p_to:to,p_label:label,p_code:code});},loadCuts);
+  }
+  function delCut(id){withCodeX("حذف ميعاد القطع — اكتب رمز التأكيد",function(code){return rpc("cut_delete_pin",{p_id:id,p_code:code});},loadCuts);}
+  function toggleCut(id,on){
+    var c=(state.cuts||[]).filter(function(x){return x.id===id;})[0];if(!c)return;
+    withCodeX("تغيير حالة ميعاد القطع — اكتب رمز التأكيد",function(code){return rpc("cut_update_pin",{p_id:id,p_device:c.device_id,p_days:c.days,p_from:c.from_time,p_to:c.to_time,p_label:c.label,p_enabled:on,p_code:code});},loadCuts);
+  }
+  function viewApps(){
+    var devs=(state.appsDevices||[]);
+    var rows=(state.apps||[]).map(function(a){
+      return '<tr><td style="direction:ltr;text-align:left">'+esc(a.package_name)+'</td><td>'+esc(a.app_label||'—')+'</td>'+
+        '<td><input type="checkbox" data-appblock="'+esc(a.package_name)+'"'+(a.blocked?' checked':'')+'></td></tr>';
+    }).join("");
+    return '<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'+
+      '<b>البيت:</b><select data-apps-room style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit">'+roomOpts(state.appsRoom)+'</select>'+
+      '<b>العضو:</b><select data-apps-dev style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit">'+devs.map(function(d){return '<option value="'+d.device_id+'"'+(d.device_id===state.appsDevice?' selected':'')+'>'+esc(d.name||'')+' ('+esc(d.status)+')</option>';}).join("")+'</select></div>'+
+      '<div class="tw"><table><thead><tr><th>الباكدج</th><th>الاسم</th><th>محجوب</th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="3" style="text-align:center;color:#6b7a90;padding:18px">مفيش تطبيقات مرفوعة</td></tr>')+'</tbody></table></div>'+
+      '<div class="note">التطبيق بيرفع قايمة التطبيقات المركّبة، والحجب بيتطبق على الجهاز ده بس.</div></div>';
+  }
+  function blockApp(pkg,blocked){
+    var dev=state.appsDevice;if(!dev)return;
+    withCodeX((blocked?"حجب":"فك حجب")+" التطبيق — اكتب رمز التأكيد",function(code){return rpc("apps_block_pin",{p_device:dev,p_package:pkg,p_blocked:blocked,p_code:code});},loadApps);
+  }
+  document.addEventListener("change",function(e){
+    var t=e.target;if(!t||!t.dataset)return;
+    if(t.hasAttribute("data-cuts-room")){state.cutsRoom=t.value;loadCuts();return;}
+    if(t.hasAttribute("data-apps-room")){state.appsRoom=t.value;state.appsDevice=null;loadApps();return;}
+    if(t.hasAttribute("data-apps-dev")){state.appsDevice=t.value;loadApps();return;}
+    if(t.hasAttribute("data-appblock")){blockApp(t.getAttribute("data-appblock"),t.checked);return;}
+  });
 
   function savePrice(key){
     var parts=key.split("|");
