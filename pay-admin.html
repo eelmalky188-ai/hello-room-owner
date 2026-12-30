@@ -380,7 +380,8 @@
         '<td style="white-space:nowrap">'+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
-        '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> '+
+        (r.vip ? '<button class="btn red" data-unvip="'+r.id+'">إزالة VIP</button> '
+               : '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> ')+
         '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
     }).join("");
     return '<div class="card"><div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
@@ -488,6 +489,8 @@
       if(aroom){activateRoom(aroom.dataset.actroom);return;}
       var vip=e.target.closest("[data-vip]");
       if(vip){vipRoom(vip.dataset.vip);return;}
+      var unvip=e.target.closest("[data-unvip]");
+      if(unvip){removeVip(unvip.dataset.unvip);return;}
       var droom=e.target.closest("[data-delroom]");
       if(droom){deleteRoom(droom.dataset.delroom);return;}
       var pick=e.target.closest("[data-pick]");
@@ -624,6 +627,13 @@
         return rpc("pay_admin_extend_trial",{p_room:id,p_add_days:d-cur,p_code:code});
       }
       return rpc("pay_admin_set_trial",{p_room:id,p_days:d,p_code:code,p_restart:false});
+    });
+  }
+
+  function removeVip(id){
+    if(!confirm("إزالة VIP عن الغرفة "+roomName(id)+"؟ هترجع لحالتها الطبيعية.")) return;
+    withCode("إزالة VIP عن "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_remove_vip",{p_room:id,p_code:code});
     });
   }
 
