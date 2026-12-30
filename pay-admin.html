@@ -357,8 +357,9 @@
     if(s==="new") return '<span class="pill rev">مراجعة</span>';
     return '<span class="pill new">'+esc(s||"—")+'</span>';
   }
-  function transferTable(list,withActions){
-    var rows=list.map(function(t){
+  function trRows(list,withActions){
+    if(!list.length) return '<tr><td colspan="7" style="text-align:center;color:#6b7a90;padding:18px">مفيش تحويل بالرقم أو الاسم ده</td></tr>';
+    return list.map(function(t){
       var sel=(state.sel&&state.sel.id===t.id)?' class="sel"':'';
       return '<tr'+sel+' data-row="'+t.id+'" style="cursor:pointer">'+
         '<td>'+time(t.received_at||t.sms_at)+'</td>'+
@@ -370,8 +371,16 @@
         (withActions?'<td style="white-space:nowrap"><button class="btn green" data-tok="'+t.id+'">تأكيد</button> <button class="btn red" data-tdel="'+t.id+'">حذف</button></td>':'')+
         '</tr>';
     }).join("");
+  }
+  function transferTable(list,withActions){
     return '<div class="tw"><table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الغرفة</th><th>القبض</th><th>الحالة</th>'+
-      (withActions?'<th>إجراء</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+      (withActions?'<th>إجراء</th>':'')+'</tr></thead><tbody id="trBody">'+trRows(list,withActions)+'</tbody></table></div>';
+  }
+  function transMatch(t,q){
+    if(!q) return true;
+    var s=(t.sender_phone||'')+' '+(t.amount==null?'':String(t.amount))+' '+(t.order_code||'')+' '+
+          (t.room_id?roomName(t.room_id):'')+' '+(t.room_id||'')+' '+(t.txn_id||'')+' '+(t.status||'');
+    return s.toLowerCase().indexOf(q)>=0;
   }
 
   function viewTransfers(){
@@ -386,9 +395,15 @@
     var tabs=[["all","الكل"],["rejected","مرفوضة"],["review","مراجعة"],["ok","مقبولة"]].map(function(x){
       return '<button data-f="'+x[0]+'"'+(f===x[0]?' class="on"':'')+'>'+x[1]+'</button>';
     }).join("");
+    var q=(state.qTrans||'').toLowerCase().trim();
+    var shown=list.filter(function(t){return transMatch(t,q);});
     return '<div class="split"><div class="card"><div class="tabs">'+tabs+
       '<button data-delrej="1" style="margin-inline-start:auto;color:#b42318;font-weight:700">حذف المرفوض</button></div>'+
-      (list.length?transferTable(list,true):'<div class="empty">مفيش تحويلات في الفلتر ده</div>')+
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap">'+
+        '<input id="qTrans" data-q="trans" value="'+esc(state.qTrans||'')+'" placeholder="ابحث برقم المُحوّل أو المبلغ أو اسم الغرفة أو الكود" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
+        '<span style="font-size:12px;color:#6b7a90">'+shown.length+' من '+list.length+'</span>'+
+      '</div>'+
+      transferTable(shown,true)+
       '</div><div class="card review">'+reviewPanel()+'</div></div>';
   }
 
@@ -409,9 +424,17 @@
       '<button class="btn red" data-act="reject" '+dis+'>رفض</button></div>';
   }
 
-  function viewSubs(){
-    if(!state.subs.length) return '<div class="card"><div class="empty">مفيش اشتراكات</div></div>';
-    var rows=state.subs.map(function(r){
+  function subRef(r){ return 'HR-' + String(r.id||'').slice(0,4).toUpperCase(); }
+  function roomMatch(r,q){
+    if(!q) return true;
+    var s=(r.name||'')+' '+(r.id||'')+' '+subRef(r)+' '+(r.code||'')+' '+(r.phone||'')+' '+(r.admin_phone||'')+' '+(r.home_ssid||'');
+    return s.toLowerCase().indexOf(q)>=0;
+  }
+  function subsRows(list){
+    if(!list.length) return '<tr><td colspan="10" style="text-align:center;color:#6b7a90;padding:18px">مفيش غرفة بالرقم أو الاسم ده</td></tr>';
+    return list.map(subRow).join("");
+  }
+  function subRow(r){
       var until=r.paid_until?new Date(r.paid_until).toLocaleDateString("en-GB"):"—";
       var st=r.stopped?'<span class="pill new">موقوف</span>':(r.vip?'<span class="pill ok">VIP</span>':(r.active?'<span class="pill ok">شغال</span>':'<span class="pill rej">منتهي</span>'));
       var src=r.vip?'<span class="pill ok">VIP</span>':'<span class="pill rev">'+esc(r.source||"—")+'</span>';
@@ -419,7 +442,7 @@
       var trial = r.trial_active
         ? '<span class="pill ok">فاضل '+r.trial_days_left+' من '+r.trial_days+' يوم</span>'
         : '<span class="pill rej">خلصت</span>';
-      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+planLabel(r)+'</td>'+
+      return '<tr><td><b>'+esc(r.name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+subRef(r)+'</div></td><td>'+planLabel(r)+'</td>'+
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
@@ -430,8 +453,13 @@
         (r.vip ? '<button class="btn red" data-unvip="'+r.id+'">إزالة VIP</button> '
                : '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> ')+
         '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
-    }).join("");
-    return '<div class="card"><div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    }
+  function viewSubs(){
+    return '<div class="card">'+'<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">'+
+      '<input id="qSubs" data-q="subs" value="'+esc(state.qSubs||'')+'" placeholder="ابحث باسم الغرفة أو الرقم المرجعي HR-XXXX أو الكود" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
+      '<span style="font-size:12px;color:#6b7a90" id="qSubsCount">'+state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}).length+' من '+state.subs.length+'</span>'+
+    '</div>'+
+    '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
       '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «الباقة» من آخر دفعة مؤكدة بس (مفيش دفعة = مفيش خطة)، و«دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
   }
 
@@ -648,6 +676,30 @@
       });
     });
   }
+  document.addEventListener("input",function(e){
+    var el=e.target;
+    if(!el||!el.dataset||!el.dataset.q) return;
+    var v=(el.value||"").toLowerCase().trim();
+    if(el.dataset.q==="subs"){
+      state.qSubs=el.value;
+      var b=$("#subsBody"); if(b) b.innerHTML=subsRows(state.subs.filter(function(r){return roomMatch(r,v);}));
+      var c=$("#qSubsCount"); if(c) c.textContent=state.subs.filter(function(r){return roomMatch(r,v);}).length+" من "+state.subs.length;
+    } else if(el.dataset.q==="trans"){
+      state.qTrans=el.value;
+      var tb=$("#trBody");
+      if(tb){
+        var f=state.filter, base=state.transfers.filter(function(t){
+          if(f==="rejected")return t.status==="suspicious"||t.status==="rejected";
+          if(f==="review")return t.status==="new";
+          if(f==="ok")return t.status==="used";
+          return true;
+        });
+        var shown=base.filter(function(t){return transMatch(t,v);});
+        tb.innerHTML=trRows(shown,true);
+      }
+    }
+  });
+
   function roomName(id){ var r=state.subs.filter(function(x){return x.id===id;})[0]; return r?r.name:id; }
   function activateRoom(id){
     var amt=prompt("المبلغ المدفوع (جنيه) للغرفة "+roomName(id)+":","");
