@@ -364,13 +364,13 @@
         '<td>'+time(t.received_at||t.sms_at)+'</td>'+
         '<td>'+esc(t.sender_phone||'—')+'</td>'+
         '<td><b>'+money(t.amount)+'</b></td>'+
-        '<td>'+esc(t.order_code||'—')+'</td>'+
+        '<td>'+esc(t.room_id?roomName(t.room_id):(t.order_code||'—'))+'</td>'+
         '<td>'+(t.balance_after==null?'—':money(t.balance_after))+'</td>'+
         '<td>'+statusPill(t.status)+'</td>'+
         (withActions?'<td style="white-space:nowrap"><button class="btn green" data-tok="'+t.id+'">تأكيد</button> <button class="btn red" data-tdel="'+t.id+'">حذف</button></td>':'')+
         '</tr>';
     }).join("");
-    return '<div class="tw"><table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الطلب</th><th>القبض</th><th>الحالة</th>'+
+    return '<div class="tw"><table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الغرفة</th><th>القبض</th><th>الحالة</th>'+
       (withActions?'<th>إجراء</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   }
 
@@ -423,6 +423,7 @@
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
+        '<button class="btn" data-rename="'+r.id+'">تعديل الاسم</button> '+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
         (r.paid_until?'<button class="btn red" data-unplan="'+r.id+'">إزالة من الباقة</button> ':'')+
@@ -539,6 +540,8 @@
       if(unvip){removeVip(unvip.dataset.unvip);return;}
       var unplan=e.target.closest("[data-unplan]");
       if(unplan){removePlan(unplan.dataset.unplan);return;}
+      var rn=e.target.closest("[data-rename]");
+      if(rn){renameRoom(rn.dataset.rename);return;}
       var droom=e.target.closest("[data-delroom]");
       if(droom){deleteRoom(droom.dataset.delroom);return;}
       var pick=e.target.closest("[data-pick]");
@@ -683,6 +686,17 @@
     if(!confirm("إزالة VIP عن الغرفة "+roomName(id)+"؟ هترجع لحالتها الطبيعية.")) return;
     withCode("إزالة VIP عن "+roomName(id)+" — اكتب رمز التأكيد", function(code){
       return rpc("pay_admin_remove_vip",{p_room:id,p_code:code});
+    });
+  }
+
+  function renameRoom(id){
+    var r=(state.subs||[]).filter(function(x){return x.id===id;})[0]||{};
+    var v=prompt("اسم الغرفة الحالي: "+(r.name||"—")+"\n\nاكتب الاسم الصح (اسم الشخص):", r.name||"");
+    if(v===null) return;
+    v=(v||"").trim();
+    if(v.length<2){ toast("الاسم قصير"); return; }
+    withCode("تعديل اسم الغرفة لـ«"+v+"» — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_set_room_name",{p_room:id,p_name:v,p_code:code});
     });
   }
 
