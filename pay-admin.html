@@ -200,7 +200,7 @@
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
       <button data-s="codes">أكواد التفعيل</button>
-      <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button>
+      <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button><button data-s="updates">التحديثات</button>
     </nav>
     <div class="who">
       <b id="whoEmail">—</b>
@@ -293,7 +293,8 @@
     subs:[["pay_admin_rooms2",{p_limit:200}]],
     codes:[["pay_admin_codes",{p_limit:200}]],
     wallet:[["pay_admin_wallet",{p_limit:300}]],
-    support:[["pay_admin_support"]]
+    support:[["pay_admin_support"]],
+    updates:[["pay_admin_updates"]]
   };
   function applyRes(fn,res){
     if(!res) return;
@@ -306,6 +307,7 @@
     else if(fn==="pay_admin_codes"&&res.ok){ state.codes=res.codes||[]; state.codeStats=res.stats||{}; }
     else if(fn==="pay_admin_wallet"&&res.ok){ state.wallet=res; }
     else if(fn==="pay_admin_support"&&res.ok){ state.support=res.threads||[]; }
+    else if(fn==="pay_admin_updates"&&res.ok){ state.updates=res.updates||[]; }
   }
   function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet]); }
   function busyTyping(){
@@ -337,7 +339,8 @@
       rpc("pay_admin_codes",{p_limit:200}),
       rpc("pay_admin_code_rooms"),
       rpc("pay_admin_wallet",{p_limit:300}),
-      rpc("pay_admin_support")
+      rpc("pay_admin_support"),
+      rpc("pay_admin_updates")
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
       if(res[1]) state.transfers=res[1].transfers||[];
@@ -349,6 +352,7 @@
       if(res[7]&&res[7].ok){ state.wallet=res[7]; }
       if(res[8]&&res[8].ok){ state.codeRooms=res[8].map||{}; }
       if(res[9]&&res[9].ok){ state.support=res[9].threads||[]; }
+      if(res[10]&&res[10].ok){ state.updates=res[10].updates||[]; }
       render();
       if(manual) toast("اتحدّث");
     });
@@ -384,7 +388,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش",support:"الدعم"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -397,6 +401,7 @@
     else if(state.section==="codes") v.innerHTML=safe(viewCodes);
     else if(state.section==="wallet") v.innerHTML=safe(viewWallet);
     else if(state.section==="support") v.innerHTML=safe(viewSupport);
+    else if(state.section==="updates") v.innerHTML=safe(viewUpdates);
     else v.innerHTML=safe(viewSubs);
     bind();
   }
@@ -516,6 +521,45 @@
     rpc("pay_admin_support_thread",{p_thread:id}).then(function(r){
       if(r&&r.ok){ state.supportSel=id; state.supportMsgs=r.messages||[]; render(); }
       else toast("مش قادر أفتح المحادثة");
+    });
+  }
+
+  function viewUpdates(){
+    var rows=(state.updates||[]).map(function(u){
+      return '<tr><td data-label="النسخة"><b>'+u.version_code+'</b><div style="font-size:11px;color:#6b7a90">'+esc(u.version_name)+'</div></td>'+
+        '<td data-label="إجباري">'+(u.mandatory?'<span class="pill rev">إجباري</span>':'<span class="pill ok">اختياري</span>')+'</td>'+
+        '<td data-label="الحالة">'+(u.active?'<span class="pill ok">منشورة</span>':'<span class="pill rej">موقوفة</span>')+'</td>'+
+        '<td data-label="اللينك" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="'+esc(u.apk_url)+'" target="_blank" rel="noopener" style="color:#2563eb;direction:ltr;display:inline-block">'+esc(u.apk_url)+'</a></td>'+
+        '<td data-label="إيه الجديد" style="max-width:280px;white-space:normal">'+esc(u.changelog||'—')+'</td>'+
+        '<td data-label="تاريخ">'+time(u.created_at)+'</td>'+
+        '<td><button class="btn '+(u.active?'red':'green')+'" data-ustop="'+u.id+'" data-uact="'+(u.active?'0':'1')+'">'+(u.active?'إيقاف':'تشغيل')+'</button></td></tr>';
+    }).join("");
+    return '<div class="card"><div class="tw"><table><thead><tr><th>النسخة</th><th>إجباري</th><th>الحالة</th><th>لينك الـAPK</th><th>إيه الجديد</th><th>تاريخ</th><th></th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="7" style="text-align:center;color:#6b7a90;padding:18px">مفيش نسخ مضافة</td></tr>')+'</tbody></table></div></div>'+
+      '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">إضافة نسخة</h3>'+
+      '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">'+
+      '<div><div class="lbl">رقم النسخة</div><input id="uCode" type="number" placeholder="7" style="width:120px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">اسم النسخة</div><input id="uName" placeholder="0.3.0" style="width:120px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<div><div class="lbl">لينك الـAPK</div><input id="uUrl" placeholder="https://github.com/.../app.apk" style="width:300px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
+      '<label style="display:flex;gap:6px;align-items:center;padding:9px 0"><input id="uMand" type="checkbox"> إجباري</label></div>'+
+      '<div style="margin-top:8px"><div class="lbl">إيه الجديد</div><textarea id="uLog" rows="2" style="width:100%;padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit"></textarea></div>'+
+      '<div style="margin-top:10px"><button class="btn green" id="uAdd">إضافة النسخة</button></div>'+
+      '<div class="note">البرنامج بيسأل السيرفر عند الفتح: app_check_update(p_platform, p_version_code) — لو رجع نسخة أحدث بيقترح التحديث، أو يفرضه لو «إجباري».</div></div>';
+  }
+  function addUpdate(){
+    var code=Number((($("#uCode")||{}).value)||0), name=(($("#uName")||{}).value||"").trim(),
+        url=(($("#uUrl")||{}).value||"").trim(), log=(($("#uLog")||{}).value||"").trim(),
+        mand=!!(($("#uMand")||{}).checked);
+    if(!(code>0)){toast("رقم النسخة غلط");return;}
+    if(!name){toast("اكتب اسم النسخة");return;}
+    if(!/^https?:\/\//.test(url)){toast("لينك الـAPK لازم يبدأ بـhttps");return;}
+    withCode("إضافة نسخة "+name+" — اكتب رمز التأكيد", function(c){
+      return rpc("pay_admin_update_add",{p_version_code:code,p_version_name:name,p_apk_url:url,p_changelog:log,p_mandatory:mand,p_code:c});
+    });
+  }
+  function toggleUpdate(id, active){
+    withCode((active?"تشغيل":"إيقاف")+" النسخة — اكتب رمز التأكيد", function(c){
+      return rpc("pay_admin_update_set_active",{p_id:Number(id),p_active:!!active,p_code:c});
     });
   }
 
@@ -765,6 +809,9 @@
       var pdev=e.target.closest("[data-pdev]");
       if(pdev){setPlanDevices(pdev.dataset.pdev);return;}
       if(e.target.id==="pAdd"){addPlan();return;}
+      if(e.target.id==="uAdd"){addUpdate();return;}
+      var us=e.target.closest("[data-ustop]");
+      if(us){toggleUpdate(us.dataset.ustop, us.dataset.uact==="1");return;}
       var th=e.target.closest("[data-thread]");
       if(th){openSupportThread(th.dataset.thread);return;}
       var bk=e.target.closest("[data-back]");
