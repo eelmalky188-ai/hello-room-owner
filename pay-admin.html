@@ -521,9 +521,10 @@
     var parts=key.split("|");
     var amt=$('[data-amt="'+key+'"]').value;
     var active=$('[data-act="'+key+'"]').checked;
-    rpc("pay_admin_set_price",{p_plan:parts[0],p_months:Number(parts[1]),p_amount:Number(amt),p_active:active}).then(function(r){
-      if(r&&r.ok){toast("اتحفظ ✓");loadAll();}
-      else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
+    var a=Number(amt);
+    if(!(a>0)){toast("سعر غلط");return;}
+    withCode("تعديل سعر "+parts[0]+" لمدة "+parts[1]+" شهر — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_set_price_pin",{p_plan:parts[0],p_months:Number(parts[1]),p_amount:a,p_active:active,p_code:code});
     });
   }
   function setPassword(id){
