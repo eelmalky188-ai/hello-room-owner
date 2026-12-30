@@ -425,10 +425,11 @@
       '<button class="btn red" data-act="reject" '+dis+'>رفض</button></div>';
   }
 
-  function subRef(r){ return (r&&r.ref_code)?r.ref_code:('HR-' + String((r&&r.id)||'').slice(0,4).toUpperCase()); }
+  function subRef(r){ return (r&&r.home_code)?r.home_code:((r&&r.ref_code)?r.ref_code:('HR-' + String((r&&r.id)||'').slice(0,4).toUpperCase())); }
+  function subOwner(r){ return (r&&r.owner_person)?r.owner_person:''; }
   function roomMatch(r,q){
     if(!q) return true;
-    var s=(r.name||'')+' '+(r.id||'')+' '+subRef(r)+' '+(r.code||'')+' '+(r.phone||'')+' '+(r.admin_phone||'')+' '+(r.home_ssid||'');
+    var s=(r.name||'')+' '+(r.id||'')+' '+subRef(r)+' '+subOwner(r)+' '+(r.code||'')+' '+(r.phone||'')+' '+(r.admin_phone||'')+' '+(r.home_ssid||'');
     return s.toLowerCase().indexOf(q)>=0;
   }
   function subsRows(list){
@@ -443,12 +444,13 @@
       var trial = r.trial_active
         ? '<span class="pill ok">فاضل '+r.trial_days_left+' من '+r.trial_days+' يوم</span>'
         : '<span class="pill rej">خلصت</span>';
-      return '<tr><td><b>'+esc(r.name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+subRef(r)+'</div></td><td>'+planLabel(r)+'</td>'+
+      return '<tr><td><b>'+esc(r.name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(subRef(r))+'</div>'+
+        (subOwner(r)?'<div style="font-size:11px;color:#6b7a90">صاحب الغرفة: '+esc(subOwner(r))+'</div>':'')+'</td><td>'+planLabel(r)+'</td>'+
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
         '<button class="btn" data-rename="'+r.id+'">تعديل الاسم</button> '+
-        '<button class="btn" data-ref="'+r.id+'">تعديل المرجع</button> '+
+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
         (r.paid_until?'<button class="btn red" data-unplan="'+r.id+'">إزالة من الباقة</button> ':'')+
@@ -458,7 +460,7 @@
     }
   function viewSubs(){
     return '<div class="card">'+'<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">'+
-      '<input id="qSubs" data-q="subs" value="'+esc(state.qSubs||'')+'" placeholder="ابحث باسم الغرفة أو الرقم المرجعي HR-XXXX أو الكود" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
+      '<input id="qSubs" data-q="subs" value="'+esc(state.qSubs||'')+'" placeholder="ابحث باسم الغرفة أو كود البيت أو اسم صاحبها" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
       '<button class="btn blue" data-qgo="subs">بحث</button>'+
       '<span style="font-size:12px;color:#6b7a90" id="qSubsCount">'+state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}).length+' من '+state.subs.length+'</span>'+
     '</div>'+
