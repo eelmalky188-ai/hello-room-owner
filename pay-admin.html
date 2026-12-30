@@ -90,6 +90,72 @@
   .hide{display:none!important}
   .toast{position:fixed;bottom:18px;left:18px;background:#0f1b2d;color:#fff;padding:11px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s}
   .toast.on{opacity:1}
+
+  /* ===== MOBILE-CARDS: موبايل ===== */
+  @media (max-width:900px){
+    .app{flex-direction:column}
+    .side{width:100%;flex:0 0 auto;height:auto;position:sticky;top:0;flex-direction:row;align-items:center;gap:8px;padding:8px 10px;overflow-x:auto;z-index:30}
+    .brand{padding:0;flex:0 0 auto;gap:6px}
+    .brand .logo{width:30px;height:30px;font-size:13px}
+    .brand b{font-size:13px}
+    .brand span{display:none}
+    .nav{flex-direction:row;gap:6px;margin:0;flex:1 1 auto;overflow-x:auto;padding-bottom:2px}
+    .nav button{padding:8px 10px;font-size:12.5px;white-space:nowrap;flex:0 0 auto}
+    .side .who{margin:0;padding:0;border:0;flex:0 0 auto;font-size:11px}
+    .side .who b,.side .who .out{display:none}
+    main{padding:12px 10px 28px}
+    .top{flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    .top h1{font-size:17px}
+    .top .sub{font-size:11px}
+    .stats{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+    .stat{padding:10px 12px;border-radius:12px}
+    .stat .val{font-size:18px;white-space:nowrap}
+    .stat .ar{white-space:normal;line-height:1.45;font-size:11.5px}
+    .card{padding:12px;border-radius:12px}
+    .tw{overflow:visible}
+    table{min-width:0!important;table-layout:auto;font-size:13px;display:block}
+    table thead{display:none}
+    table tbody{display:block}
+    table tr{display:block;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}
+    table td{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;padding:5px 0;text-align:right;white-space:normal;word-break:break-word}
+    table td::before{color:var(--muted);font-size:12px;font-weight:600;flex:0 0 auto}
+    table td:first-child{display:block;padding-bottom:8px;margin-bottom:4px;border-bottom:1px dashed var(--line)}
+    table td:first-child::before{content:none}
+    table td:last-child{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;padding-top:8px;margin-top:6px;border-top:1px dashed var(--line)}
+    table td:last-child::before{content:none}
+    table td input{max-width:110px}
+    .tbl-subs td:nth-child(2)::before{content:"الباقة"}
+    .tbl-subs td:nth-child(3)::before{content:"الأجهزة"}
+    .tbl-subs td:nth-child(4)::before{content:"المصدر"}
+    .tbl-subs td:nth-child(5)::before{content:"دفعت"}
+    .tbl-subs td:nth-child(6)::before{content:"مدفوع لحد"}
+    .tbl-subs td:nth-child(7)::before{content:"فاضل"}
+    .tbl-subs td:nth-child(8)::before{content:"الفترة المجانية"}
+    .tbl-subs td:nth-child(9)::before{content:"المرجع"}
+    .tbl-subs td:nth-child(10)::before{content:"الحالة"}
+    .tbl-plans td:nth-child(2)::before{content:"المدة"}
+    .tbl-plans td:nth-child(3)::before{content:"السعر"}
+    .tbl-plans td:nth-child(4)::before{content:"عدد الأجهزة"}
+    .tbl-plans td:nth-child(5)::before{content:"مفعّلة"}
+    .tbl-trans td:nth-child(2)::before{content:"من رقم"}
+    .tbl-trans td:nth-child(3)::before{content:"المبلغ"}
+    .tbl-trans td:nth-child(4)::before{content:"الغرفة"}
+    .tbl-trans td:nth-child(5)::before{content:"القبض"}
+    .tbl-trans td:nth-child(6)::before{content:"الحالة"}
+    .tbl-codes td:nth-child(2)::before{content:"الأيام"}
+    .tbl-codes td:nth-child(3)::before{content:"الأجهزة"}
+    .tbl-codes td:nth-child(4)::before{content:"اتعمل"}
+    .tbl-codes td:nth-child(5)::before{content:"ينتهي"}
+    .tbl-codes td:nth-child(6)::before{content:"الحالة"}
+    .tbl-wallet td:nth-child(2)::before{content:"النوع"}
+    .tbl-wallet td:nth-child(3)::before{content:"الاسم"}
+    .tbl-wallet td:nth-child(4)::before{content:"الرقم"}
+    .tbl-wallet td:nth-child(5)::before{content:"المبلغ"}
+    .tbl-wallet td:nth-child(6)::before{content:"المرجع"}
+    .tbl-wallet td:nth-child(7)::before{content:"نص الرسالة"}
+    td b,td .val,td .pill{white-space:nowrap}
+  }
+
 </style>
 </head>
 <body>
@@ -352,7 +418,7 @@
         '<td style="white-space:nowrap"><button class="btn blue" data-save="'+k+'">حفظ السعر</button> '+
         '<button class="btn red" data-pdel="'+k+'">حذف</button></td></tr>';
     }).join("");
-    return '<div class="card"><div class="tw"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>عدد الأجهزة (غير الأدمن)</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+
+    return '<div class="card"><div class="tw"><table class="tbl-plans"><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>عدد الأجهزة (غير الأدمن)</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+
       (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش باقات</td></tr>')+'</tbody></table></div>'+
       '<div class="note">أي تعديل هنا بيظهر على صفحة الدفع وعلى التطبيق فورًا — مفيش سعر ولا عدد أجهزة متخزن في الكود. الحذف بيشيل الباقة من العرض للجديد بس، والغرف المشتركة فيها بتفضل شغالة لحد آخر مدتها.</div></div>'+
       '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">إضافة باقة</h3>'+
@@ -421,7 +487,7 @@
     }).join("");
   }
   function transferTable(list,withActions){
-    return '<div class="tw"><table><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الغرفة</th><th>القبض</th><th>الحالة</th>'+
+    return '<div class="tw"><table class="tbl-trans"><thead><tr><th>الوقت</th><th>من رقم</th><th>المبلغ</th><th>الغرفة</th><th>القبض</th><th>الحالة</th>'+
       (withActions?'<th>إجراء</th>':'')+'</tr></thead><tbody id="trBody">'+trRows(list,withActions)+'</tbody></table></div>';
   }
   function transMatch(t,q){
