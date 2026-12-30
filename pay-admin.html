@@ -199,7 +199,6 @@
       <button data-s="plans">الباقات</button>
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
-      <button data-s="codes">أكواد التفعيل</button>
       <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button><button data-s="updates">التحديثات</button><button data-s="kb">معرفة البوت</button>
     </nav>
     <div class="who">
@@ -291,7 +290,6 @@
     plans:[["pay_admin_plans"]],
     transfers:[["pay_admin_transfers",{p_limit:100}],["pay_admin_overview"]],
     subs:[["pay_admin_rooms2",{p_limit:200}]],
-    codes:[["pay_admin_codes",{p_limit:200}]],
     wallet:[["pay_admin_wallet",{p_limit:300}]],
     support:[["pay_admin_support"]],
     updates:[["pay_admin_updates"]],
@@ -305,7 +303,6 @@
     else if(fn==="pay_admin_plans") state.plans=res.plans||[];
     else if(fn==="pay_admin_rooms2") state.subs=res.rooms||[];
     else if(fn==="pay_admin_balance") state.balance=res;
-    else if(fn==="pay_admin_codes"&&res.ok){ state.codes=res.codes||[]; state.codeStats=res.stats||{}; }
     else if(fn==="pay_admin_wallet"&&res.ok){ state.wallet=res; }
     else if(fn==="pay_admin_support"&&res.ok){ state.support=res.threads||[]; }
     else if(fn==="pay_admin_updates"&&res.ok){ state.updates=res.updates||[]; }
@@ -338,8 +335,8 @@
       rpc("pay_admin_plans"),
       rpc("pay_admin_rooms2",{p_limit:200}),
       rpc("pay_admin_balance"),
-      rpc("pay_admin_codes",{p_limit:200}),
-      rpc("pay_admin_code_rooms"),
+      Promise.resolve(null),
+      Promise.resolve(null),
       rpc("pay_admin_wallet",{p_limit:300}),
       rpc("pay_admin_support"),
       rpc("pay_admin_updates"),
@@ -351,9 +348,7 @@
       if(res[3]) state.plans=res[3].plans||[];
       if(res[4]) state.subs=res[4].rooms||[];
       if(res[5]) state.balance=res[5];
-      if(res[6]&&res[6].ok){ state.codes=res[6].codes||[]; state.codeStats=res[6].stats||{}; }
       if(res[7]&&res[7].ok){ state.wallet=res[7]; }
-      if(res[8]&&res[8].ok){ state.codeRooms=res[8].map||{}; }
       if(res[9]&&res[9].ok){ state.support=res[9].threads||[]; }
       if(res[10]&&res[10].ok){ state.updates=res[10].updates||[]; }
       if(res[11]&&res[11].ok){ state.kb=res[11].kb||[]; state.kbPrompt=res[11].prompt||""; }
@@ -392,7 +387,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -402,7 +397,6 @@
     else if(state.section==="devices") v.innerHTML=safe(viewDevices);
     else if(state.section==="plans") v.innerHTML=safe(viewPlans);
     else if(state.section==="transfers") v.innerHTML=safe(viewTransfers);
-    else if(state.section==="codes") v.innerHTML=safe(viewCodes);
     else if(state.section==="wallet") v.innerHTML=safe(viewWallet);
     else if(state.section==="support") v.innerHTML=safe(viewSupport);
     else if(state.section==="updates") v.innerHTML=safe(viewUpdates);
