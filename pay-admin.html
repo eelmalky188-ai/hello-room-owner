@@ -352,7 +352,7 @@
         '<td style="white-space:nowrap"><button class="btn blue" data-save="'+k+'">حفظ السعر</button> '+
         '<button class="btn red" data-pdel="'+k+'">حذف</button></td></tr>';
     }).join("");
-    return '<div class="card"><div class="tw"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>عدد الأجهزة المسموح</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+
+    return '<div class="card"><div class="tw"><table><thead><tr><th>الباقة</th><th>المدة</th><th>السعر</th><th>عدد الأجهزة (غير الأدمن)</th><th>مفعّلة</th><th></th></tr></thead><tbody>'+
       (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش باقات</td></tr>')+'</tbody></table></div>'+
       '<div class="note">أي تعديل هنا بيظهر على صفحة الدفع وعلى التطبيق فورًا — مفيش سعر ولا عدد أجهزة متخزن في الكود. الحذف بيشيل الباقة من العرض للجديد بس، والغرف المشتركة فيها بتفضل شغالة لحد آخر مدتها.</div></div>'+
       '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">إضافة باقة</h3>'+
@@ -362,7 +362,7 @@
       '<div><div class="lbl">عدد الشهور</div><input id="pMonths" type="number" value="1" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
       '<div><div class="lbl">عدد الأجهزة</div><input id="pDev" type="number" value="3" style="width:110px;padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
       '<button class="btn green" id="pAdd">إضافة باقة</button></div>'+
-      '<div class="note">عدد الأجهزة هو الحد الكلي للغرفة على الباقة دي (أساسي 3 / عائلي 5 / برو 7). الحد بيتطبق على الأجهزة الجديدة اللي بتحاول تنضم — الأجهزة الشغالة حاليًا مبتتقفلش.</div></div>';
+      '<div class="note">عدد الأجهزة = أجهزة المستخدمين على الباقة (أساسي 3 / عائلي 5 / برو 7) — الأدمن مش محسوب، فباقة 3 معناها 3 مستخدمين + الأدمن. الحد بيتطبق على الأجهزة الجديدة اللي بتحاول تنضم، والأجهزة الشغالة حاليًا مبتتقفلش.</div></div>';
   }
 
   function addPlan(){
@@ -513,7 +513,7 @@
       '<button class="btn blue" data-qgo="subs">بحث</button>'+
       '<span style="font-size:12px;color:#6b7a90" id="qSubsCount">'+state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}).length+' من '+state.subs.length+'</span>'+
     '</div>'+
-    '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>الأجهزة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
+    '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>الأجهزة (غير الأدمن)</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
       '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «الباقة» من آخر دفعة مؤكدة بس (مفيش دفعة = مفيش خطة)، و«دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
   }
 
