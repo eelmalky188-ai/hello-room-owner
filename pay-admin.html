@@ -401,6 +401,7 @@
       '<button data-delrej="1" style="margin-inline-start:auto;color:#b42318;font-weight:700">حذف المرفوض</button></div>'+
       '<div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap">'+
         '<input id="qTrans" data-q="trans" value="'+esc(state.qTrans||'')+'" placeholder="ابحث برقم المُحوّل أو المبلغ أو اسم الغرفة أو الكود" style="flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
+        '<button class="btn blue" data-qgo="trans">بحث</button>'+
         '<span style="font-size:12px;color:#6b7a90">'+shown.length+' من '+list.length+'</span>'+
       '</div>'+
       transferTable(shown,true)+
@@ -424,7 +425,7 @@
       '<button class="btn red" data-act="reject" '+dis+'>رفض</button></div>';
   }
 
-  function subRef(r){ return 'HR-' + String(r.id||'').slice(0,4).toUpperCase(); }
+  function subRef(r){ return (r&&r.ref_code)?r.ref_code:('HR-' + String((r&&r.id)||'').slice(0,4).toUpperCase()); }
   function roomMatch(r,q){
     if(!q) return true;
     var s=(r.name||'')+' '+(r.id||'')+' '+subRef(r)+' '+(r.code||'')+' '+(r.phone||'')+' '+(r.admin_phone||'')+' '+(r.home_ssid||'');
@@ -447,6 +448,7 @@
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
         '<button class="btn" data-rename="'+r.id+'">تعديل الاسم</button> '+
+        '<button class="btn" data-ref="'+r.id+'">تعديل المرجع</button> '+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
         (r.paid_until?'<button class="btn red" data-unplan="'+r.id+'">إزالة من الباقة</button> ':'')+
@@ -457,6 +459,7 @@
   function viewSubs(){
     return '<div class="card">'+'<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">'+
       '<input id="qSubs" data-q="subs" value="'+esc(state.qSubs||'')+'" placeholder="ابحث باسم الغرفة أو الرقم المرجعي HR-XXXX أو الكود" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px">'+
+      '<button class="btn blue" data-qgo="subs">بحث</button>'+
       '<span style="font-size:12px;color:#6b7a90" id="qSubsCount">'+state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}).length+' من '+state.subs.length+'</span>'+
     '</div>'+
     '<div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="subsBody">'+subsRows(state.subs.filter(function(r){return roomMatch(r,(state.qSubs||'').toLowerCase().trim());}))+'</tbody></table></div>'+
@@ -570,6 +573,14 @@
       if(unplan){removePlan(unplan.dataset.unplan);return;}
       var rn=e.target.closest("[data-rename]");
       if(rn){renameRoom(rn.dataset.rename);return;}
+      var rf=e.target.closest("[data-ref]");
+      if(rf){refRoom(rf.dataset.ref);return;}
+      var qgo=e.target.closest("[data-qgo]");
+      if(qgo){
+        var inp=(qgo.dataset.qgo==="subs")?$("#qSubs"):$("#qTrans");
+        if(inp){ var ev=document.createEvent("Event"); ev.initEvent("input",true,true); inp.dispatchEvent(ev); inp.focus(); }
+        return;
+      }
       var droom=e.target.closest("[data-delroom]");
       if(droom){deleteRoom(droom.dataset.delroom);return;}
       var pick=e.target.closest("[data-pick]");
@@ -749,6 +760,17 @@
     if(v.length<2){ toast("الاسم قصير"); return; }
     withCode("تعديل اسم الغرفة لـ«"+v+"» — اكتب رمز التأكيد", function(code){
       return rpc("pay_admin_set_room_name",{p_room:id,p_name:v,p_code:code});
+    });
+  }
+
+  function refRoom(id){
+    var r=(state.subs||[]).filter(function(x){return x.id===id;})[0]||{};
+    var v=prompt("الرقم المرجعي الحالي: "+subRef(r)+"\n\nاكتب الرقم الجديد بصيغة HR-XXXX (4 حروف أو أرقام):", subRef(r));
+    if(v===null) return;
+    v=(v||"").trim().toUpperCase();
+    if(!/^HR-[A-Z0-9]{4}$/.test(v)){ toast("الصيغة لازم HR- وبعدها 4 حروف أو أرقام"); return; }
+    withCode("تعديل الرقم المرجعي لـ"+v+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_set_room_ref",{p_room:id,p_ref:v,p_code:code});
     });
   }
 
