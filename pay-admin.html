@@ -200,7 +200,7 @@
       <button data-s="transfers">التحويلات</button>
       <button data-s="subs">الاشتراكات</button>
       <button data-s="codes">أكواد التفعيل</button>
-      <button data-s="wallet">محفظة فودافون كاش</button>
+      <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button>
     </nav>
     <div class="who">
       <b id="whoEmail">—</b>
@@ -292,7 +292,8 @@
     transfers:[["pay_admin_transfers",{p_limit:100}],["pay_admin_overview"]],
     subs:[["pay_admin_rooms2",{p_limit:200}]],
     codes:[["pay_admin_codes",{p_limit:200}]],
-    wallet:[["pay_admin_wallet",{p_limit:300}]]
+    wallet:[["pay_admin_wallet",{p_limit:300}]],
+    support:[["pay_admin_support"]]
   };
   function applyRes(fn,res){
     if(!res) return;
@@ -304,6 +305,7 @@
     else if(fn==="pay_admin_balance") state.balance=res;
     else if(fn==="pay_admin_codes"&&res.ok){ state.codes=res.codes||[]; state.codeStats=res.stats||{}; }
     else if(fn==="pay_admin_wallet"&&res.ok){ state.wallet=res; }
+    else if(fn==="pay_admin_support"&&res.ok){ state.support=res.threads||[]; }
   }
   function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet]); }
   function busyTyping(){
@@ -334,7 +336,8 @@
       rpc("pay_admin_balance"),
       rpc("pay_admin_codes",{p_limit:200}),
       rpc("pay_admin_code_rooms"),
-      rpc("pay_admin_wallet",{p_limit:300})
+      rpc("pay_admin_wallet",{p_limit:300}),
+      rpc("pay_admin_support")
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
       if(res[1]) state.transfers=res[1].transfers||[];
@@ -345,6 +348,7 @@
       if(res[6]&&res[6].ok){ state.codes=res[6].codes||[]; state.codeStats=res[6].stats||{}; }
       if(res[7]&&res[7].ok){ state.wallet=res[7]; }
       if(res[8]&&res[8].ok){ state.codeRooms=res[8].map||{}; }
+      if(res[9]&&res[9].ok){ state.support=res[9].threads||[]; }
       render();
       if(manual) toast("اتحدّث");
     });
@@ -380,7 +384,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",codes:"أكواد التفعيل",wallet:"محفظة فودافون كاش",support:"الدعم"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -392,6 +396,7 @@
     else if(state.section==="transfers") v.innerHTML=safe(viewTransfers);
     else if(state.section==="codes") v.innerHTML=safe(viewCodes);
     else if(state.section==="wallet") v.innerHTML=safe(viewWallet);
+    else if(state.section==="support") v.innerHTML=safe(viewSupport);
     else v.innerHTML=safe(viewSubs);
     bind();
   }
@@ -478,6 +483,39 @@
     var p=(state.plans||[]).filter(function(x){return x.plan===parts[0]&&String(x.months)===parts[1];})[0]||{plan:parts[0]};
     withCode("عدد أجهزة باقة «"+(planName(p)||parts[0])+"» = "+n+" — اكتب رمز التأكيد", function(code){
       return rpc("pay_admin_set_plan_devices",{p_plan:parts[0],p_max_devices:n,p_code:code});
+    });
+  }
+
+  function viewSupport(){
+    var list=state.support||[];
+    if(state.supportSel){
+      var t=list.filter(function(x){return x.id===state.supportSel;})[0]||{};
+      var msgs=(state.supportMsgs||[]).map(function(m){
+        return '<div style="margin:8px 0;padding:10px 12px;border-radius:12px;background:'+(m.role==="assistant"?'#eef4ff':'#f6f7fb')+';max-width:94%">'+
+          '<div style="font-size:11px;color:#6b7a90;margin-bottom:4px">'+(m.role==="assistant"?'البوت':'العميل')+' · '+time(m.at)+'</div>'+
+          '<div style="white-space:pre-wrap;line-height:1.7">'+esc(m.body)+'</div></div>';
+      }).join("");
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
+        '<div><b>'+esc(t.room_name||'—')+'</b> <span style="font-family:monospace;color:#6b7a90;direction:ltr">'+esc(t.room_code||'')+'</span>'+(t.escalated?' <span class="pill rev">محتاجة تدخل</span>':'')+'</div>'+
+        '<button class="btn" data-back="1">رجوع للمحادثات</button></div>'+
+        (msgs||'<div class="empty">مفيش رسايل</div>')+'</div>';
+    }
+    var rows=list.map(function(t){
+      return '<tr><td data-label="الغرفة"><b>'+esc(t.room_name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(t.room_code||'')+'</div></td>'+
+        '<td data-label="رسائل">'+(t.msg_count||0)+'</td>'+
+        '<td data-label="آخر رسالة">'+time(t.last_at)+'</td>'+
+        '<td data-label="آخر كلام" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((t.last_body||'').slice(0,90))+'</td>'+
+        '<td data-label="الحالة">'+(t.escalated?'<span class="pill rev">محتاجة تدخل</span>':'<span class="pill ok">شغالة</span>')+'</td>'+
+        '<td><button class="btn blue" data-thread="'+t.id+'">فتح</button></td></tr>';
+    }).join("");
+    return '<div class="card"><div class="tw"><table><thead><tr><th>الغرفة</th><th>رسائل</th><th>آخر رسالة</th><th>آخر كلام</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش محادثات دعم لسه — أول ما عميل يكلّم البوت هتظهر هنا</td></tr>')+
+      '</tbody></table></div></div>';
+  }
+  function openSupportThread(id){
+    rpc("pay_admin_support_thread",{p_thread:id}).then(function(r){
+      if(r&&r.ok){ state.supportSel=id; state.supportMsgs=r.messages||[]; render(); }
+      else toast("مش قادر أفتح المحادثة");
     });
   }
 
@@ -727,6 +765,10 @@
       var pdev=e.target.closest("[data-pdev]");
       if(pdev){setPlanDevices(pdev.dataset.pdev);return;}
       if(e.target.id==="pAdd"){addPlan();return;}
+      var th=e.target.closest("[data-thread]");
+      if(th){openSupportThread(th.dataset.thread);return;}
+      var bk=e.target.closest("[data-back]");
+      if(bk){state.supportSel=null;state.supportMsgs=[];render();return;}
       var save=e.target.closest("[data-save]");
       if(save){savePrice(save.dataset.save);return;}
       var pw=e.target.closest("[data-pw]");
