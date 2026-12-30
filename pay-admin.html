@@ -152,6 +152,14 @@
   var sb=window.supabase.createClient(SB,KEY);
   var state={section:"overview", transfers:[], filter:"all", sel:null, devices:[], plans:[], subs:[], overview:null};
   var PLAN={basic:"أساسي",family:"عائلي",pro:"برو"};
+  function planLabel(r){
+    if(r.vip) return '<span class="pill ok">VIP</span>';
+    var paid=r.paid_until&&new Date(r.paid_until)>new Date();
+    var nm=PLAN[r.plan_paid]||r.plan_paid||'';
+    if(paid) return '<span class="pill ok">'+(nm?('خطة '+esc(nm)):'مدفوع')+'</span>';
+    if(r.trial_active) return '<span class="pill new">فترة مجانية</span>';
+    return '<span class="pill rej">مش مشترك</span>';
+  }
 
   function $(s,r){return (r||document).querySelector(s);}
   function el(h){var d=document.createElement("div");d.innerHTML=h.trim();return d.firstElementChild;}
@@ -374,18 +382,19 @@
       var trial = r.trial_active
         ? '<span class="pill ok">فاضل '+r.trial_days_left+' من '+r.trial_days+' يوم</span>'
         : '<span class="pill rej">خلصت</span>';
-      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+(PLAN[r.plan]||r.plan||'—')+'</td>'+
+      return '<tr><td><b>'+esc(r.name||'—')+'</b></td><td>'+planLabel(r)+'</td>'+
         '<td>'+src+'</td><td>'+(r.paid_total==null?'—':money(r.paid_total))+'</td>'+
         '<td>'+until+'</td><td>'+days+'</td><td>'+trial+'</td><td>'+esc(r.code||'—')+'</td><td>'+st+'</td>'+
         '<td style="white-space:nowrap">'+
         '<button class="btn blue" data-actroom="'+r.id+'">تفعيل بسعر</button> '+
         '<button class="btn" data-trial="'+r.id+'">الفترة المجانية</button> '+
+        (r.paid_until?'<button class="btn red" data-unplan="'+r.id+'">إزالة من الباقة</button> ':'')+
         (r.vip ? '<button class="btn red" data-unvip="'+r.id+'">إزالة VIP</button> '
                : '<button class="btn" data-vip="'+r.id+'">VIP مفتوح</button> ')+
         '<button class="btn red" data-delroom="'+r.id+'">مسح</button></td></tr>';
     }).join("");
     return '<div class="card"><div class="tw"><table class="tbl-subs"><thead><tr><th>الغرفة</th><th>الباقة</th><th>مصدر الاشتراك</th><th>دفعت</th><th>مدفوع لحد</th><th>فاضل</th><th>الفترة المجانية</th><th>الكود</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-      '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
+      '<div class="note">كل الأرقام دي محسوبة من البيانات الحقيقية: «الباقة» من آخر دفعة مؤكدة بس (مفيش دفعة = مفيش خطة)، و«دفعت» مجموع اللي دخل الغرفة، و«فاضل» من تاريخ الانتهاء، و«المصدر» من الكود أو التحويل أو التفعيل اليدوي أو VIP.</div></div>';
   }
 
   function viewCodes(){
@@ -491,6 +500,8 @@
       if(vip){vipRoom(vip.dataset.vip);return;}
       var unvip=e.target.closest("[data-unvip]");
       if(unvip){removeVip(unvip.dataset.unvip);return;}
+      var unplan=e.target.closest("[data-unplan]");
+      if(unplan){removePlan(unplan.dataset.unplan);return;}
       var droom=e.target.closest("[data-delroom]");
       if(droom){deleteRoom(droom.dataset.delroom);return;}
       var pick=e.target.closest("[data-pick]");
@@ -634,6 +645,13 @@
     if(!confirm("إزالة VIP عن الغرفة "+roomName(id)+"؟ هترجع لحالتها الطبيعية.")) return;
     withCode("إزالة VIP عن "+roomName(id)+" — اكتب رمز التأكيد", function(code){
       return rpc("pay_admin_remove_vip",{p_room:id,p_code:code});
+    });
+  }
+
+  function removePlan(id){
+    if(!confirm("إزالة الغرفة "+roomName(id)+" من الباقة المدفوعة؟\nهترجع أساسي + 3 أجهزة، وحالتها تبقى VIP أو فترة مجانية أو مش مشترك.\nتاريخ الدفعات مش هيتشال.")) return;
+    withCode("إزالة "+roomName(id)+" من الباقة — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_remove_plan",{p_room:id,p_code:code});
     });
   }
 
