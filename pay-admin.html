@@ -249,6 +249,7 @@
       rpc("pay_admin_rooms2",{p_limit:200}),
       rpc("pay_admin_balance"),
       rpc("pay_admin_codes",{p_limit:200}),
+      rpc("pay_admin_code_rooms"),
       rpc("pay_admin_wallet",{p_limit:300})
     ]).then(function(res){
       if(res[0]) state.overview=res[0];
@@ -259,6 +260,7 @@
       if(res[5]) state.balance=res[5];
       if(res[6]&&res[6].ok){ state.codes=res[6].codes||[]; state.codeStats=res[6].stats||{}; }
       if(res[7]&&res[7].ok){ state.wallet=res[7]; }
+      if(res[8]&&res[8].ok){ state.codeRooms=res[8].map||{}; }
       render();
       if(manual) toast("اتحدّث");
     });
@@ -475,7 +477,8 @@
     var rows=(state.codes||[]).map(function(c){
       var pill={active:'<span class="pill ok">شغال</span>',stopped:'<span class="pill new">موقوف</span>',expired:'<span class="pill rej">منتهي</span>',used_up:'<span class="pill rej">خلص أجهزته</span>'}[c.status]||esc(c.status);
       var exp=c.expires_at?new Date(c.expires_at).toLocaleDateString("en-GB"):"—";
-      return '<tr><td style="font-family:monospace;font-weight:700">'+esc(c.code)+' <button class="btn" data-copy="'+esc(c.code)+'" style="padding:4px 8px;font-size:11px">نسخ</button></td><td>'+c.days+'</td>'+
+      return '<tr><td style="font-family:monospace;font-weight:700">'+esc(c.code)+' <button class="btn" data-copy="'+esc(c.code)+'" style="padding:4px 8px;font-size:11px">نسخ</button>'+
+        (codeRoomList(c.code).length?'<div style="font-size:11px;color:#6b7a90;font-weight:400">غرف: '+esc(codeRoomList(c.code).join("، "))+'</div>':'')+'</td><td>'+c.days+'</td>'+
         '<td>'+c.used_devices+' / '+c.max_devices+'</td><td>'+time(c.created_at)+'</td><td>'+exp+'</td><td>'+pill+'</td>'+
         '<td style="white-space:nowrap">'+
         (c.active?'<button class="btn" data-cstop="'+c.id+'">إيقاف</button> ':'<button class="btn green" data-cstart="'+c.id+'">تشغيل</button> ')+
@@ -841,17 +844,30 @@
       else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));
     });
   }
-  function setCodeActive(id,on){
-    rpc("pay_admin_code_set_active",{p_id:id,p_active:on}).then(function(r){
-      if(r&&r.ok){ toast(on?"اتشغّل ✓":"اتوقف"); loadAll(); }
-      else toast("مش قادر");
+  function codeById(id){ var c=(state.codes||[]).filter(function(x){return x.id===id;})[0]; return c?c.code:""; }
+  function codeRoomList(code){
+    var m=(state.codeRooms||{})[code];
+    return (m&&m.length)?m:[];
+  }
+  function codeWarn(code,verb){
+    var names=codeRoomList(code);
+    if(!names.length) return "";
+    return "\n\nتحذير: "+names.length+" غرفة هتخرج من الخطة: "+names.join("، ");
+  }
+  function setCodeActive(id,on,code){
+    code=code||codeById(id);
+    if(!on && codeRoomList(code).length){
+      if(!confirm("إيقاف الكود "+code+"؟"+codeWarn(code))) return;
+    }
+    withCode((on?"تشغيل":"إيقاف")+" الكود "+code+" — اكتب رمز التأكيد", function(c){
+      return rpc("pay_admin_code_set_active_pin",{p_id:id,p_active:on,p_code:c});
     });
   }
-  function deleteCode(id){
-    if(!confirm("حذف الكود نهائيًا؟")) return;
-    rpc("pay_admin_code_delete",{p_id:id}).then(function(r){
-      if(r&&r.ok){ toast("اتمسح ✓"); loadAll(); }
-      else toast("مش قادر");
+  function deleteCode(id,code){
+    code=code||codeById(id);
+    if(!confirm("حذف الكود "+code+" نهائيًا؟"+codeWarn(code))) return;
+    withCode("حذف الكود "+code+" — اكتب رمز التأكيد", function(c){
+      return rpc("pay_admin_code_delete_pin",{p_id:id,p_code:c});
     });
   }
 
