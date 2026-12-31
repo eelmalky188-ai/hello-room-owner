@@ -318,7 +318,7 @@
     else if(fn==="pay_admin_wallet"&&res.ok){ state.wallet=res; }
     else if(fn==="pay_admin_support"&&res.ok){ state.support=res.threads||[]; }
     else if(fn==="pay_admin_updates"&&res.ok){ state.updates=res.updates||[]; }
-    else if(fn==="pay_admin_kb"&&res.ok){ state.kb=res.kb||[]; state.kbPrompt=res.prompt||""; state.kbTotal=(res.total!=null?Number(res.total):null); }
+    else if(fn==="pay_admin_kb"&&res.ok){ state.kb=res.kb||[]; state.kbPrompt=res.prompt||""; }
   }
   function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet]); }
   function busyTyping(){
@@ -1539,8 +1539,7 @@
   if(loading) return; loading=true;
   rpc("pay_admin_sms",{p_from:from,p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; paintSms(); } }).catch(function(){}).then(function(){ loading=false; });
  }
- function paintSms(){
-  var v=document.getElementById("view"); if(!v||!state||state.section!=="sms") return;
+ function smsHtml(){
   var opts=KINDS.map(function(k){return '<option value="'+k[0]+'"'+(kind===k[0]?' selected':'')+'>'+k[1]+'</option>';}).join("");
   var body=rows.length?rows.map(function(r){
     return '<tr>'+
@@ -1553,7 +1552,7 @@
      '<td>'+esc3(STAT[r.kind]||r.kind||"—")+'</td>'+
      '<td>'+match3(r)+'</td></tr>';
   }).join(""):'<tr><td colspan="8" style="text-align:center;color:#777;padding:18px">مفيش رسايل في الفترة دي</td></tr>';
-  v.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
+  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
     '<label style="font-size:13px">من تاريخ <input id="smsFrom" type="date" value="'+from+'" style="margin-inline-start:6px"></label>'+
     '<label style="font-size:13px">النوع <select id="smsKind" style="margin-inline-start:6px">'+opts+'</select></label>'+
     '<button id="smsReload" style="cursor:pointer;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:13px">تحديث</button>'+
@@ -1563,27 +1562,28 @@
     '<th style="padding:8px">التاريخ والوقت</th><th style="padding:8px">المبلغ</th><th style="padding:8px">الرصيد بعدها</th>'+
     '<th style="padding:8px">رقم المُحوِّل</th><th style="padding:8px">رقم العملية</th><th style="padding:8px">اسم المُحوِّل</th>'+
     '<th style="padding:8px">النوع</th><th style="padding:8px">المطابقة</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+ }
+ function paintSms(){
+  var v=document.getElementById("view"); if(!v||!state) return;
+  var old=document.getElementById("smsCard"); if(old&&old.parentNode) old.parentNode.removeChild(old);
+  if(state.section!=="wallet") return;
+  var d=document.createElement("div"); d.id="smsCard";
+  d.style.cssText="margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff";
+  d.innerHTML='<div style="font-weight:700;margin-bottom:10px">رسايل فودافون كاش</div>'+smsHtml();
+  v.appendChild(d);
   var f=document.getElementById("smsFrom"), k=document.getElementById("smsKind"), b=document.getElementById("smsReload");
   if(f) f.onchange=function(){ from=f.value||from; loadSms(); };
   if(k) k.onchange=function(){ kind=k.value||'all'; loadSms(); };
   if(b) b.onclick=function(){ loadSms(); };
  }
- var nav=document.getElementById("nav");
- if(nav && !nav.querySelector('[data-s="sms"]')){
-  var btn=document.createElement("button"); btn.setAttribute("data-s","sms"); btn.textContent="رسايل فودافون كاش";
-  nav.appendChild(btn);
- }
  if(typeof render==="function"){
-  var _o2=render;
-  render=function(){ _o2.apply(null,arguments); if(state&&state.section==="sms") paintSms(); };
+  var _o3=render;
+  render=function(){ _o3.apply(null,arguments); if(state&&state.section==="wallet"){ if(!rows.length) loadSms(); else paintSms(); } };
  }
- document.addEventListener("click", function(e){
-  var b=e.target&&e.target.closest?e.target.closest('[data-s="sms"]'):null;
-  if(b){ setTimeout(function(){ loadSms(); },60); }
- });
- setInterval(function(){ if(state&&state.section==="sms") loadSms(); }, 30000);
+ setInterval(function(){ if(state&&state.section==="wallet") loadSms(); }, 30000);
 })();
 </script>
+
 </body>
 
 
