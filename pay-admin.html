@@ -203,6 +203,7 @@
       <button data-s="cuts">جدولة القطع</button>
       <button data-s="apps">التطبيقات المحجوبة</button>
       <button data-s="config">إعدادات التطبيق</button>
+      <button data-s="alerts">التنبيهات <span id="alertsBadge" style="display:none;background:#d92d20;color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-inline-start:4px"></span></button>
       <button data-s="wallet">محفظة فودافون كاش</button><button data-s="support">الدعم</button><button data-s="updates">التحديثات</button><button data-s="kb">معرفة البوت</button>
     </nav>
     <div class="who">
@@ -290,6 +291,7 @@
     else if(state.section==="cuts") loadCuts();
     else if(state.section==="apps") loadApps();
     else if(state.section==="config") loadConfig();
+    else if(state.section==="alerts") loadAlerts();
   };
   $("#btnRefresh").onclick=function(){loadAll(true);};
   $("#btnCsv").onclick=exportCsv;
@@ -335,7 +337,7 @@
       if(sig()!==before) render();
     }).catch(function(){});
   }
-  function boot(){ loadAll(); setInterval(quietRefresh,10000); }
+  function boot(){ loadAll(); loadAlerts(); setInterval(quietRefresh,10000); setInterval(loadAlerts,60000); }
 
   function loadAll(manual){
     return Promise.all([
@@ -397,7 +399,7 @@
 
   /* ---------- الأقسام ---------- */
   function render(){
-    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",company:"مقارنة مع الشركة",cuts:"جدولة القطع",apps:"التطبيقات المحجوبة",config:"إعدادات التطبيق (Remote Config)",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
+    var titles={overview:"نظرة عامة",devices:"الأجهزة",plans:"الباقات والأسعار",transfers:"التحويلات",subs:"الاشتراكات",company:"مقارنة مع الشركة",cuts:"جدولة القطع",apps:"التطبيقات المحجوبة",config:"إعدادات التطبيق (Remote Config)",alerts:"التنبيهات",wallet:"محفظة فودافون كاش",support:"الدعم",updates:"التحديثات",kb:"معرفة البوت"};
     $("#pageTitle").textContent=titles[state.section]||"";
     $("#pageSub").textContent="آخر تحديث "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     renderStats();
@@ -411,6 +413,7 @@
     else if(state.section==="cuts") v.innerHTML=safe(viewCuts);
     else if(state.section==="apps") v.innerHTML=safe(viewApps);
     else if(state.section==="config") v.innerHTML=safe(viewConfig);
+    else if(state.section==="alerts") v.innerHTML=safe(viewAlerts);
     else if(state.section==="wallet") v.innerHTML=safe(viewWallet);
     else if(state.section==="support") v.innerHTML=safe(viewSupport);
     else if(state.section==="updates") v.innerHTML=safe(viewUpdates);
@@ -917,6 +920,7 @@
       if(ct){toggleCut(ct.dataset.cutToggle,ct.dataset.cutOn==="1");return;}
       if(e.target.id==="cutAddBtn"){addCut();return;}
       if(e.target.id==="cfSave"){saveConfig();return;}
+      if(e.target.id==="alertsSeen"){markAlertsSeen();return;}
       if(e.target.id==="cfReset"){resetConfig();return;}
       var act=e.target.closest("[data-act]");
       if(act){review(act.dataset.act);return;}
@@ -1094,6 +1098,29 @@
       chain.then(function(ok){ if(ok){toast("رجع للافتراضي ✓");loadConfig();} else {toast("مش قادر");} });
     });
   }
+
+
+  /* ---------- التنبيهات ---------- */
+  function loadAlerts(){
+    rpc("alerts_list",{p_limit:100}).then(function(r){
+      state.alerts=(r&&r.ok)?(r.alerts||[]):[]; state.alertsUnseen=(r&&r.ok)?(r.unseen||0):0;
+      var b=$("#alertsBadge");
+      if(b){ b.textContent=state.alertsUnseen>0?String(state.alertsUnseen):""; b.style.display=state.alertsUnseen>0?"inline-block":"none"; }
+      if(state.section==="alerts") render();
+    });
+  }
+  function viewAlerts(){
+    var rows=(state.alerts||[]).map(function(a){
+      var t=a.created_at?new Date(a.created_at).toLocaleString("en-GB"):"";
+      return '<tr><td>'+(a.seen?'':'<span class="pill new">جديد</span>')+'</td><td>'+esc(a.title||"")+'</td><td style="font-size:11px;color:#6b7a90">'+t+'</td></tr>';
+    }).join("");
+    return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">'+
+      '<h3 style="margin:0">التنبيهات'+(state.alertsUnseen?' ('+state.alertsUnseen+' جديد)':'')+'</h3>'+
+      '<button class="btn" id="alertsSeen">تعليم الكل كمقروء</button></div>'+
+      '<div class="tw"><table><thead><tr><th></th><th>التنبيه</th><th>الوقت</th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="3" style="text-align:center;color:#6b7a90;padding:18px">مفيش تنبيهات</td></tr>')+'</tbody></table></div></div>';
+  }
+  function markAlertsSeen(){ rpc("alerts_mark_seen",{}).then(function(r){ if(r&&r.ok){ toast("تم ✓"); loadAlerts(); } }); }
 
   function savePrice(key){
     var parts=key.split("|");
