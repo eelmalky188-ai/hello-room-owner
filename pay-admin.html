@@ -744,11 +744,12 @@
 
   function viewWallet(){
     var w=state.wallet||{};
+    if(window.__smsReady){ w={balance:(window.__smsBalance==null?w.balance:window.__smsBalance),balance_at:(window.__smsBalAt||w.balance_at),summary:(window.__smsTotals||w.summary||{}),messages:(window.__smsRows||[])}; }
     var sm=w.summary||{};
     var hasBal=(w.balance!==null&&w.balance!==undefined);
     var f=state.wfilter||{kind:"",from:"",to:""};
     var KIND={in:['وارد','ok'],out:['صادر','rej'],balance:['رصيد','rev'],other:['تاني','new']};
-    var rows=(w.messages||[]).map(function(m){
+    var rows=((window.__smsReady?window.__smsRows:(w.messages||[]))||[]).map(function(m){
       var k=KIND[m.kind]||KIND.other;
       return '<tr><td data-l="التاريخ">'+time(m.sms_at)+'</td><td data-l="النوع"><span class="pill '+k[1]+'">'+k[0]+'</span></td>'+
         '<td data-l="الاسم">'+esc(m.party_name||'—')+'</td><td data-l="الرقم">'+esc(m.party_phone||'—')+'</td>'+
@@ -1554,7 +1555,15 @@
  }
  function loadSms(){
   if(loading) return; loading=true;
-  rpc("pay_admin_sms",{p_from:from,p_to:(to||null),p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; TOT=r.totals||{}; BAL=(r.balance==null?null:r.balance); paintSms(); } }).catch(function(){}).then(function(){ loading=false; });
+  rpc("pay_admin_sms",{p_from:from,p_to:(to||null),p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; TOT=r.totals||{}; BAL=(r.balance==null?null:r.balance);
+   window.__smsReady=true;
+   window.__smsRows=(rows||[]).map(function(m){var k=(m.kind==="incoming_transfer"?"in":(m.kind==="outgoing_transfer"?"out":(m.kind==="balance"?"balance":"other")));return {kind:k,sms_at:m.sms_at,party_name:m.sender_name,party_phone:m.sender_phone,amount:m.amount,ref:m.txn_id,raw_text:m.raw};});
+   window.__smsTotals={today_in:0,today_out:0,month_in:0,month_out:0};
+   var _now=new Date(), _dayStart=new Date(_now.getFullYear(),_now.getMonth(),_now.getDate()).getTime(), _mStart=_now.getTime()-30*86400000;
+   window.__smsRows.forEach(function(m){ var t=new Date(m.sms_at).getTime(); if(m.kind!=="in"&&m.kind!=="out") return; if(t>=_mStart){ if(m.kind==="in") window.__smsTotals.month_in+=(m.amount||0); else window.__smsTotals.month_out+=(m.amount||0);} if(t>=_dayStart){ if(m.kind==="in") window.__smsTotals.today_in+=(m.amount||0); else window.__smsTotals.today_out+=(m.amount||0);} });
+   window.__smsBalance=BAL;
+   paintSms(); if(typeof render==="function") render();
+  } }).catch(function(){}).then(function(){ loading=false; });
  }
  function smsHtml(){
   var opts=KINDS.map(function(k){return '<option value="'+k[0]+'"'+(kind===k[0]?' selected':'')+'>'+k[1]+'</option>';}).join("");
