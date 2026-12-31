@@ -921,6 +921,8 @@
       if(e.target.id==="cutAddBtn"){addCut();return;}
       if(e.target.id==="cfSave"){saveConfig();return;}
       if(e.target.id==="alertsSeen"){markAlertsSeen();return;}
+      var csv=e.target.closest("[data-csv]");
+      if(csv){exportSection(csv.dataset.csv);return;}
       if(e.target.id==="cfReset"){resetConfig();return;}
       var act=e.target.closest("[data-act]");
       if(act){review(act.dataset.act);return;}
@@ -954,7 +956,8 @@
     }).join("");
     return '<div class="card"><div class="tw"><table><thead><tr><th>البيت</th><th>الباقي عند الشركة (جيجا)</th><th>حجم الباقة</th><th>يوم التجديد</th><th>آخر قراءة</th><th></th></tr></thead><tbody>'+
       (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش غرف</td></tr>')+'</tbody></table></div>'+
-      '<div class="note">القراءة الأقدم من 7 أيام بتتعلم «قديم». الحفظ بياخد رمز التأكيد.</div></div>';
+      '<div class="note">القراءة الأقدم من 7 أيام بتتعلم «قديم». الحفظ بياخد رمز التأكيد.</div></div>'+
+      '<div style="margin-top:10px"><button class="btn" data-csv="company">تصدير CSV</button></div>';
   }
   function saveCompany(id){
     var rem=$('[data-co-rem="'+id+'"]').value,tot=$('[data-co-tot="'+id+'"]').value,day=$('[data-co-day="'+id+'"]').value;
@@ -982,7 +985,7 @@
       '<div><div class="lbl">لـ</div><input id="cutTo" type="time" value="06:00" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px"></div>'+
       '<div><div class="lbl">الاسم</div><input id="cutLabel" placeholder="مثال: ليل" style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;width:150px"></div>'+
       '<div><div class="lbl">الأيام</div><div id="cutDays" style="display:flex;gap:6px;flex-wrap:wrap">'+DAYS.map(function(n,i){return '<label style="font-size:12px"><input type="checkbox" data-cutday="'+i+'"'+(i===0?' checked':'')+'> '+n+'</label>';}).join("")+'</div></div>'+
-      '<div><button class="btn green" id="cutAddBtn">إضافة</button></div></div></div>';
+      '<div><button class="btn green" id="cutAddBtn">إضافة</button></div><div><button class="btn" data-csv="cuts">تصدير CSV</button></div></div></div>';
   }
   function addCut(){
     var room=state.cutsRoom;if(!room){toast("اختار بيت");return;}
@@ -1008,7 +1011,8 @@
       '<b>العضو:</b><select data-apps-dev style="padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit">'+devs.map(function(d){return '<option value="'+d.device_id+'"'+(d.device_id===state.appsDevice?' selected':'')+'>'+esc(d.name||'')+' ('+esc(d.status)+')</option>';}).join("")+'</select></div>'+
       '<div class="tw"><table><thead><tr><th>الباكدج</th><th>الاسم</th><th>محجوب</th></tr></thead><tbody>'+
       (rows||'<tr><td colspan="3" style="text-align:center;color:#6b7a90;padding:18px">مفيش تطبيقات مرفوعة</td></tr>')+'</tbody></table></div>'+
-      '<div class="note">التطبيق بيرفع قايمة التطبيقات المركّبة، والحجب بيتطبق على الجهاز ده بس.</div></div>';
+      '<div class="note">التطبيق بيرفع قايمة التطبيقات المركّبة، والحجب بيتطبق على الجهاز ده بس.</div>'+
+      '<div style="margin-top:10px"><button class="btn" data-csv="apps">تصدير CSV</button></div></div>';
   }
   function blockApp(pkg,blocked){
     var dev=state.appsDevice;if(!dev)return;
@@ -1024,7 +1028,7 @@
 
 
   /* ---------- Remote Config ---------- */
-  function loadConfig(){rpc("config_get").then(function(r){state.config=(r&&!r.error)?r:{};render();});}
+  function loadConfig(){rpc("config_get").then(function(r){state.config=(r&&!r.error)?r:{};render();}); loadConfigHistory();}
   function viewConfig(){
     var c=state.config||{},b=c.banner||{},th=c.theme||{},sec=c.sections||{},pr=c.promo||{},sp=c.support||{},an=c.announcement||{};
     function ck(id,on){return '<input type="checkbox" id="'+id+'"'+(on?' checked':'')+'>';}
@@ -1058,7 +1062,9 @@
       (an.enabled?'<div style="margin-top:10px;background:#fff7e6;border:1px solid #ffe0a3;border-radius:10px;padding:10px;font-size:13px">'+esc(an.text||"")+'</div>':'')+
       (pr.enabled?'<div style="margin-top:10px;color:'+esc(th.accent_color||"#1f9d55")+';font-weight:800;font-size:13px">'+esc(pr.text||"")+(pr.until?(' — لحد '+String(pr.until).slice(0,10)):'')+'</div>':'')+
       '</div></div>'+
-      '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" id="cfSave">حفظ بالـPIN</button><button class="btn" id="cfReset">رجّع الافتراضي</button></div>';
+      '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" id="cfSave">حفظ بالـPIN</button><button class="btn" id="cfReset">رجّع الافتراضي</button></div>'+
+      (function(){var h=(state.cfgHistory||[]).map(function(x){var t=x.changed_at?new Date(x.changed_at).toLocaleString("en-GB"):"";return '<tr><td>'+esc(x.key)+'</td><td>'+(x.action==="delete"?"حذف/رجوع للافتراضي":(x.action==="insert"?"إضافة":"تعديل"))+'</td><td style="font-size:11px;direction:ltr">'+esc(JSON.stringify(x.new_value||x.old_value||{}).slice(0,60))+'</td><td style="font-size:11px;color:#6b7a90">'+t+'</td></tr>';}).join("");
+       return '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">آخر التعديلات</h3><div class="tw"><table><thead><tr><th>المفتاح</th><th>النوع</th><th>القيمة</th><th>الوقت</th></tr></thead><tbody>'+(h||'<tr><td colspan="4" style="text-align:center;color:#6b7a90;padding:14px">مفيش تعديلات</td></tr>')+'</tbody></table></div></div>';})();
   }
   function cfVal(id){var el=$("#"+id);return el?el.value:"";}
   function cfChk(id){var el=$("#"+id);return !!(el&&el.checked);}
@@ -1121,6 +1127,29 @@
       (rows||'<tr><td colspan="3" style="text-align:center;color:#6b7a90;padding:18px">مفيش تنبيهات</td></tr>')+'</tbody></table></div></div>';
   }
   function markAlertsSeen(){ rpc("alerts_mark_seen",{}).then(function(r){ if(r&&r.ok){ toast("تم ✓"); loadAlerts(); } }); }
+
+
+  /* ---------- CSV + سجل تغييرات الإعدادات ---------- */
+  function csvDownload(name, head, rows){
+    var lines=[head.join(",")].concat((rows||[]).map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"';}).join(",");}));
+    var blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
+    var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function exportSection(kind){
+    if(kind==="company"){
+      csvDownload("company-reading.csv",["البيت","الكود","الباقي جيجا","حجم الباقة","يوم التجديد","آخر قراءة","قديم"],
+        (state.company||[]).map(function(c){return [c.room_name,c.code,c.remaining_gb,c.total_gb,c.renewal_day,c.recorded_at,c.stale?"نعم":"لا"];}));
+    } else if(kind==="cuts"){
+      csvDownload("cut-schedules.csv",["الاسم","الأيام","من","لـ","النطاق","مفعّل"],
+        (state.cuts||[]).map(function(c){return [c.label,(c.days||[]).map(function(d){return DAYS[d];}).join(" "),String(c.from_time||"").slice(0,5),String(c.to_time||"").slice(0,5),c.device_id?"جهاز":"البيت كله",c.enabled?"نعم":"لا"];}));
+    } else if(kind==="apps"){
+      csvDownload("blocked-apps.csv",["الباكدج","الاسم","محجوب"],
+        (state.apps||[]).map(function(a){return [a.package_name,a.app_label,a.blocked?"نعم":"لا"];}));
+    }
+  }
+  function loadConfigHistory(){
+    rpc("config_history",{p_limit:30}).then(function(r){ state.cfgHistory=(r&&r.ok)?(r.history||[]):[]; if(state.section==="config") render(); });
+  }
 
   function savePrice(key){
     var parts=key.split("|");
