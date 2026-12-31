@@ -1607,6 +1607,34 @@
 })();
 </script>
 
+<script>
+(function(){
+ var st=null;
+ function esc4(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+ function loadReg(){ rpc("pay_admin_register_status").then(function(r){ if(r&&r.ok){ st=r; paintReg(); } }).catch(function(){}); }
+ function paintReg(){
+   var v=document.getElementById("view"); if(!v||!state) return;
+   var old=document.getElementById("regCard"); if(old&&old.parentNode) old.parentNode.removeChild(old);
+   if(state.section!=="devices") return;
+   var d=document.createElement("div"); d.id="regCard";
+   d.style.cssText="margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff";
+   var on=st&&st.enabled, code=st&&st.code;
+   d.innerHTML='<div style="font-weight:700;margin-bottom:8px">كود ربط الأجهزة (الكوليكتور)</div>'+
+     '<div style="font-size:13px;margin-bottom:8px">الحالة: '+(on?'<span class="pill ok">مفعّل</span>':'<span class="pill new">مقفول</span>')+'</div>'+
+     (on?('<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><code id="regCode" style="font-size:16px;background:#f3f6fb;padding:8px 12px;border-radius:8px;direction:ltr">'+esc4(code)+'</code><button class="btn" id="regCopy">نسخ</button></div>'):'')+
+     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+     '<button class="btn blue" id="regRotate">'+(on?'تغيير الكود':'توليد كود وتفعيله')+'</button>'+
+     (on?'<button class="btn red" id="regOff">إيقاف الكود</button>':'')+'</div>'+
+     '<div class="note">لما الكود يبقى مفعّل، أي جهاز جديد لازم يبعت الكود ده وقت التسجيل وإلا التسجيل بيترفض. متفعّلوش قبل ما تتأكد إن نسخة الكوليكتور اللي عند العملاء بتبعت الكود.</div>';
+   v.appendChild(d);
+   var c=document.getElementById("regCopy"); if(c) c.onclick=function(){ try{navigator.clipboard.writeText(code||"");}catch(e){} c.textContent="✓"; setTimeout(function(){c.textContent="نسخ";},1500); };
+   var r1=document.getElementById("regRotate"); if(r1) r1.onclick=function(){ rpc("pay_admin_register_code",{p_rotate:true}).then(function(r){ if(r&&r.ok){ toast("اتولّد كود جديد"); loadReg(); } else toast("مش قادر"); }).catch(function(){toast("مش قادر");}); };
+   var r2=document.getElementById("regOff"); if(r2) r2.onclick=function(){ rpc("pay_admin_register_disable").then(function(r){ if(r&&r.ok){ toast("الكود اتوقف"); loadReg(); } else toast("مش قادر"); }).catch(function(){toast("مش قادر");}); };
+ }
+ if(typeof render==="function"){ var _o=render; render=function(){ _o.apply(null,arguments); if(state&&state.section==="devices"){ if(!st) loadReg(); else paintReg(); } }; }
+ setInterval(function(){ if(state&&state.section==="devices") loadReg(); },60000);
+})();
+</script>
 </body>
 
 
