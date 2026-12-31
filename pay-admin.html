@@ -320,7 +320,7 @@
     else if(fn==="pay_admin_updates"&&res.ok){ state.updates=res.updates||[]; }
     else if(fn==="pay_admin_kb"&&res.ok){ state.kb=res.kb||[]; state.kbPrompt=res.prompt||""; }
   }
-  function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet]); }
+  function sig(){ return JSON.stringify([state.overview,state.transfers,state.devices,state.plans,state.subs,state.balance,state.codes,state.wallet,state.support,state.updates]); }
   function busyTyping(){
     var m=$("#codeModal"); if(m&&!m.classList.contains("hide")) return true;
     var ae=document.activeElement;
@@ -337,7 +337,7 @@
       if(sig()!==before) render();
     }).catch(function(){});
   }
-  function boot(){ loadAll(); loadAlerts(); setInterval(quietRefresh,10000); setInterval(loadAlerts,60000); }
+  function boot(){ loadAll(); loadAlerts(); setInterval(quietRefresh,10000); setInterval(function(){ if(!document.hidden) loadAlerts(); },10000); }
 
   function loadAll(manual){
     return Promise.all([
@@ -1534,7 +1534,7 @@
   var _orig=render;
   render=function(){ _orig.apply(null,arguments); paintPend(); };
  }
- setInterval(loadPend, 20000); setTimeout(loadPend, 1500);
+ setInterval(function(){ if(!document.hidden) loadPend(); },10000); setTimeout(loadPend, 1500);
 })();
 </script>
 <script>
@@ -1612,7 +1612,7 @@
   var _o3=render;
   render=function(){ _o3.apply(null,arguments); if(state&&state.section==="wallet"){ if(!rows.length) loadSms(); else paintSms(); } };
  }
- setInterval(function(){ if(state&&state.section==="wallet") loadSms(); }, 30000);
+ setInterval(function(){ if(!document.hidden&&state&&state.section==="wallet") loadSms(); }, 10000);
 })();
 </script>
 
@@ -1641,8 +1641,18 @@
    var r2=document.getElementById("regOff"); if(r2) r2.onclick=function(){ rpc("pay_admin_register_disable").then(function(r){ if(r&&r.ok){ toast("الكود اتوقف"); loadReg(); } else toast("مش قادر"); }).catch(function(){toast("مش قادر");}); };
  }
  if(typeof render==="function"){ var _o=render; render=function(){ _o.apply(null,arguments); if(state&&state.section==="devices"){ if(!st) loadReg(); else paintReg(); } }; }
- setInterval(function(){ if(state&&state.section==="devices") loadReg(); },60000);
+ setInterval(function(){ if(!document.hidden&&state&&state.section==="devices") loadReg(); },10000);
 })();
+</script>
+<script>
+setInterval(function(){
+  if(document.hidden) return;
+  if(typeof state==="undefined"||!state||state.section!=="kb") return;
+  if(typeof kbPage!=="function") return;
+  var a=document.activeElement;
+  if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")) return;
+  kbPage(state.kbOffset||0,state.qKb||"").then(function(res){ if(res&&res.ok){ state.kb=res.kb||[]; state.kbTotal=(res.total!=null?Number(res.total):null); if(typeof render==="function") render(); } }).catch(function(){});
+},10000);
 </script>
 </body>
 
