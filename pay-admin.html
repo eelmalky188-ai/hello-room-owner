@@ -445,7 +445,7 @@
       var st={online:['متصل','ok'],idle:['ساكت','rev'],offline:['مقفول','rej'],stopped:['موقوف','new']}[d.status]||['—','new'];
       return '<tr><td><b>'+esc(d.phone||'—')+'</b></td><td><span class="pill '+st[1]+'">'+st[0]+'</span></td>'+
         '<td>'+ago(d.last_seen_at)+'</td><td>'+esc(d.line||'—')+'</td><td>'+(d.transfers||0)+'</td>'+
-        '<td><button class="btn" data-pw="'+d.id+'">'+(d.has_password?'تغيير الباسورد':'إنشاء باسورد')+'</button> <button class="btn '+(d.active?'red':'blue')+'" data-dact="'+d.id+'">'+(d.active?'إيقاف':'تفعيل')+'</button></td></tr>';
+        '<td><button class="btn" data-pw="'+d.id+'">'+(d.has_password?'تغيير الباسورد':'إنشاء باسورد')+'</button> <button class="btn '+(d.active?'red':'blue')+'" data-dact="'+d.id+'">'+(d.active?'إيقاف':'تفعيل')+'</button> <button class="btn red" data-ddel="'+d.id+'">حذف</button></td></tr>';
     }).join("");
     return '<div class="card"><div class="tw"><table><thead><tr><th>الرقم</th><th>الحالة</th><th>آخر إشارة</th><th>الخط</th><th>تحويلات</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }
@@ -963,6 +963,7 @@
       var csv=e.target.closest("[data-csv]");
       if(csv){exportSection(csv.dataset.csv);return;}
       if(e.target.id==="cfReset"){resetConfig();return;}
+      var dd=e.target.closest("[data-ddel]"); if(dd){deleteDevice(dd.dataset.ddel);return;}
       var act=e.target.closest("[data-act]");
       if(act){review(act.dataset.act);return;}
     };
@@ -978,6 +979,12 @@
 
 
   /* ---------- 0.22.0 ---------- */
+  function deleteDevice(id){
+    if(!confirm("حذف الجهاز نهائيًا من السيرفر؟ هيتشال هو وكل بياناته (config · usage · blocking · apps · tokens). مفيش رجعة.")) return;
+    withCodeX("حذف الجهاز — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_delete_device",{p_device:id,p_code:code});
+    }, function(){ if(typeof loadAll==="function") loadAll(true); });
+  }
   function withCodeX(t,f,a){askCode(t).then(function(c){if(c===null)return;f(c).then(function(r){if(r&&r.ok){toast("تم ✓");(a||function(){})();}else if(r&&r.error==="bad_code"){toast("الرمز غلط");withCodeX(t,f,a);}else toast("مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"));});});}
   function loadCompany(){rpc("pay_admin_company").then(function(r){state.company=(r&&r.ok)?(r.rooms||[]):[];render();});}
   function loadCuts(){if(!state.cutsRoom&&state.subs.length)state.cutsRoom=state.subs[0].id;if(!state.cutsRoom){state.cuts=[];render();return;}rpc("pay_admin_room_devices",{p_room:state.cutsRoom}).then(function(d){state.appsDevices=(d&&d.ok)?(d.devices||[]):[];rpc("cut_list",{p_room:state.cutsRoom}).then(function(r){state.cuts=(r&&r.ok)?(r.schedules||[]):[];render();});});}
