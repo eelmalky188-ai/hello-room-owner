@@ -1538,7 +1538,7 @@
 </script>
 <script>
 (function(){
- var rows=[], from='2026-12-29', kind='all', loading=false;
+ var rows=[], from='2026-12-29', to='', kind='all', loading=false, TOT={}, BAL=null;
  var KINDS=[["all","الكل"],["incoming_transfer","وارد"],["outgoing_transfer","صادر"],["balance","رصيد"],["other","غير معروف"],["promo","دعاية"]];
  var STAT={incoming_transfer:"وارد",outgoing_transfer:"صادر",balance:"رصيد",other:"غير معروف",promo:"دعاية"};
  function esc3(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -1554,7 +1554,7 @@
  }
  function loadSms(){
   if(loading) return; loading=true;
-  rpc("pay_admin_sms",{p_from:from,p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; paintSms(); } }).catch(function(){}).then(function(){ loading=false; });
+  rpc("pay_admin_sms",{p_from:from,p_to:(to||null),p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; TOT=r.totals||{}; BAL=(r.balance==null?null:r.balance); paintSms(); } }).catch(function(){}).then(function(){ loading=false; });
  }
  function smsHtml(){
   var opts=KINDS.map(function(k){return '<option value="'+k[0]+'"'+(kind===k[0]?' selected':'')+'>'+k[1]+'</option>';}).join("");
@@ -1569,8 +1569,13 @@
      '<td>'+esc3(STAT[r.kind]||r.kind||"—")+'</td>'+
      '<td>'+match3(r)+'</td></tr>';
   }).join(""):'<tr><td colspan="8" style="text-align:center;color:#777;padding:18px">مفيش رسايل في الفترة دي</td></tr>';
-  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
+  var sum='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">'+
+    '<div style="flex:1 1 150px;background:#eef4ff;border-radius:10px;padding:10px"><div style="font-size:12px;color:#556">الرصيد الفاضل (آخر رسالة رصيد)</div><div style="font-size:17px;font-weight:800">'+money3(BAL)+'</div></div>'+
+    '<div style="flex:1 1 150px;background:#e9f7ef;border-radius:10px;padding:10px"><div style="font-size:12px;color:#556">إجمالي المستلم ('+(TOT.received_n||0)+')</div><div style="font-size:17px;font-weight:800">'+money3(TOT.received||0)+'</div></div>'+
+    '<div style="flex:1 1 150px;background:#fdecec;border-radius:10px;padding:10px"><div style="font-size:12px;color:#556">إجمالي المرسل ('+(TOT.sent_n||0)+')</div><div style="font-size:17px;font-weight:800">'+money3(TOT.sent||0)+'</div></div></div>';
+  return sum+'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
     '<label style="font-size:13px">من تاريخ <input id="smsFrom" type="date" value="'+from+'" style="margin-inline-start:6px"></label>'+
+    '<label style="font-size:13px">إلى تاريخ <input id="smsTo" type="date" value="'+to+'" style="margin-inline-start:6px"></label>'+
     '<label style="font-size:13px">النوع <select id="smsKind" style="margin-inline-start:6px">'+opts+'</select></label>'+
     '<button id="smsReload" style="cursor:pointer;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:13px">تحديث</button>'+
     '<span style="font-size:12.5px;color:#666">'+rows.length+' رسالة</span></div>'+
@@ -1588,8 +1593,9 @@
   d.style.cssText="margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff";
   d.innerHTML='<div style="font-weight:700;margin-bottom:10px">رسايل فودافون كاش</div>'+smsHtml();
   v.appendChild(d);
-  var f=document.getElementById("smsFrom"), k=document.getElementById("smsKind"), b=document.getElementById("smsReload");
+  var f=document.getElementById("smsFrom"), t2=document.getElementById("smsTo"), k=document.getElementById("smsKind"), b=document.getElementById("smsReload");
   if(f) f.onchange=function(){ from=f.value||from; loadSms(); };
+  if(t2) t2.onchange=function(){ to=t2.value||''; loadSms(); };
   if(k) k.onchange=function(){ kind=k.value||'all'; loadSms(); };
   if(b) b.onclick=function(){ loadSms(); };
  }
