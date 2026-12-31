@@ -512,14 +512,18 @@
     if(state.supportSel){
       var t=list.filter(function(x){return x.id===state.supportSel;})[0]||{};
       var msgs=(state.supportMsgs||[]).map(function(m){
-        return '<div style="margin:8px 0;padding:10px 12px;border-radius:12px;background:'+(m.role==="assistant"?'#eef4ff':'#f6f7fb')+';max-width:94%">'+
-          '<div style="font-size:11px;color:#6b7a90;margin-bottom:4px">'+(m.role==="assistant"?'البوت':'العميل')+' · '+time(m.at)+'</div>'+
+        return '<div style="margin:8px 0;padding:10px 12px;border-radius:12px;background:'+(m.role==="assistant"?'#eef4ff':(String(m.role||"").indexOf("admin")===0?'#e9f7ef':'#f6f7fb'))+';max-width:94%">'+
+          '<div style="font-size:11px;color:#6b7a90;margin-bottom:4px">'+(m.role==="assistant"?'البوت':(String(m.role||"").indexOf("admin")===0?'محمد (الدعم)':'العميل'))+' · '+time(m.at)+'</div>'+
           '<div style="white-space:pre-wrap;line-height:1.7">'+esc(m.body)+'</div></div>';
       }).join("");
       return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">'+
         '<div><b>'+esc(t.room_name||'—')+'</b> <span style="font-family:monospace;color:#6b7a90;direction:ltr">'+esc(t.room_code||'')+'</span>'+(t.escalated?' <span class="pill rev">محتاجة تدخل</span>':'')+'</div>'+
         '<button class="btn" data-back="1">رجوع للمحادثات</button></div>'+
-        (msgs||'<div class="empty">مفيش رسايل</div>')+'</div>';
+        (msgs||'<div class="empty">مفيش رسايل</div>')+
+        '<div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px">'+
+        '<textarea id="supReply" rows="3" placeholder="اكتب ردك للعميل…" style="width:100%;padding:9px;border:1px solid #d5dbe5;border-radius:8px;font-family:inherit;font-size:13px"></textarea>'+
+        '<div style="margin-top:8px"><button class="btn green" id="supSend">إرسال الرد</button></div>'+
+        '<div class="note">الرد بيوصل للعميل كرسالة من الدعم في نفس المحادثة، والمحادثة بتخرج من «محتاجة تدخل».</div></div></div>';
     }
     var rows=list.map(function(t){
       return '<tr><td data-label="الغرفة"><b>'+esc(t.room_name||'—')+'</b><div style="font-size:11px;color:#6b7a90;font-family:monospace;direction:ltr">'+esc(t.room_code||'')+'</div></td>'+
@@ -529,9 +533,21 @@
         '<td data-label="الحالة">'+(t.escalated?'<span class="pill rev">محتاجة تدخل</span>':'<span class="pill ok">شغالة</span>')+'</td>'+
         '<td><button class="btn blue" data-thread="'+t.id+'">فتح</button></td></tr>';
     }).join("");
-    return '<div class="card"><div class="tw"><table><thead><tr><th>الغرفة</th><th>رسائل</th><th>آخر رسالة</th><th>آخر كلام</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+    var supOpen=list.length, supNeed=list.filter(function(t){return t.escalated;}).length;
+    return '<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px">'+
+      '<span class="pill ok">محادثات مفتوحة: '+supOpen+'</span>'+
+      '<span class="pill rev">محتاجة رد: '+supNeed+'</span></div>'+
+      '<div class="tw"><table><thead><tr><th>الغرفة</th><th>رسائل</th><th>آخر رسالة</th><th>آخر كلام</th><th>الحالة</th><th></th></tr></thead><tbody>'+
       (rows||'<tr><td colspan="6" style="text-align:center;color:#6b7a90;padding:18px">مفيش محادثات دعم لسه — أول ما عميل يكلّم البوت هتظهر هنا</td></tr>')+
       '</tbody></table></div></div>';
+  }
+  function sendSupportReply(){
+    var el=$("#supReply"); var body=el?(el.value||"").trim():"";
+    if(!body){ toast("اكتب الرد الأول"); return; }
+    var id=state.supportSel; if(!id){ toast("افتح محادثة الأول"); return; }
+    withCodeX("إرسال رد للعميل — اكتب رمز التأكيد", function(c){
+      return rpc("pay_admin_support_reply",{p_thread:id,p_body:body});
+    }, function(){ openSupportThread(id); });
   }
   function openSupportThread(id){
     rpc("pay_admin_support_thread",{p_thread:id}).then(function(r){
@@ -927,6 +943,7 @@
       if(th){openSupportThread(th.dataset.thread);return;}
       var bk=e.target.closest("[data-back]");
       if(bk){state.supportSel=null;state.supportMsgs=[];render();return;}
+      if(e.target.id==="supSend"){ sendSupportReply(); return; }
       var save=e.target.closest("[data-save]");
       if(save){savePrice(save.dataset.save);return;}
       var pw=e.target.closest("[data-pw]");
