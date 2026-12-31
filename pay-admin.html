@@ -1493,6 +1493,72 @@
  setInterval(loadPend, 20000); setTimeout(loadPend, 1500);
 })();
 </script>
+<script>
+(function(){
+ var rows=[], from='2026-12-29', kind='all', loading=false;
+ var KINDS=[["all","الكل"],["incoming_transfer","وارد"],["outgoing_transfer","صادر"],["balance","رصيد"],["other","غير معروف"],["promo","دعاية"]];
+ var STAT={incoming_transfer:"وارد",outgoing_transfer:"صادر",balance:"رصيد",other:"غير معروف",promo:"دعاية"};
+ function esc3(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+ function money3(n){return n==null?"—":Number(n).toLocaleString("ar-EG")+" ج.م";}
+ function dt3(s){ if(!s) return "—"; var d=new Date(s); return d.toLocaleDateString("en-GB")+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
+ function match3(r){
+  if(r.status==="used"||r.status==="matched_paid") return '<span style="color:#0a7d32;font-weight:600">'+(r.order_code?('اتطابقت مع '+esc3(r.order_code)):'اتطابقت')+'</span>';
+  if(r.status==="ambiguous_match") return '<span style="color:#b45309">غامضة</span>';
+  if(r.status==="no_order_code"||r.status==="unclassified") return '<span style="color:#b91c1c">مفيش طلب</span>';
+  if(r.status==="suspicious") return '<span style="color:#b91c1c">مشبوهة</span>';
+  if(r.status==="ignored") return '<span style="color:#777">متجاهلة</span>';
+  return esc3(r.status||"—");
+ }
+ function loadSms(){
+  if(loading) return; loading=true;
+  rpc("pay_admin_sms",{p_from:from,p_kind:kind,p_limit:500}).then(function(r){ if(r&&r.ok){ rows=r.rows||[]; paintSms(); } }).catch(function(){}).then(function(){ loading=false; });
+ }
+ function paintSms(){
+  var v=document.getElementById("view"); if(!v||!state||state.section!=="sms") return;
+  var opts=KINDS.map(function(k){return '<option value="'+k[0]+'"'+(kind===k[0]?' selected':'')+'>'+k[1]+'</option>';}).join("");
+  var body=rows.length?rows.map(function(r){
+    return '<tr>'+
+     '<td style="white-space:nowrap">'+dt3(r.sms_at)+'</td>'+
+     '<td style="white-space:nowrap">'+money3(r.amount)+'</td>'+
+     '<td style="white-space:nowrap">'+money3(r.balance_after)+'</td>'+
+     '<td style="white-space:nowrap;direction:ltr">'+esc3(r.sender_phone||"—")+'</td>'+
+     '<td style="white-space:nowrap;direction:ltr">'+esc3(r.txn_id||"—")+'</td>'+
+     '<td>'+esc3(r.sender_name||"—")+'</td>'+
+     '<td>'+esc3(STAT[r.kind]||r.kind||"—")+'</td>'+
+     '<td>'+match3(r)+'</td></tr>';
+  }).join(""):'<tr><td colspan="8" style="text-align:center;color:#777;padding:18px">مفيش رسايل في الفترة دي</td></tr>';
+  v.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
+    '<label style="font-size:13px">من تاريخ <input id="smsFrom" type="date" value="'+from+'" style="margin-inline-start:6px"></label>'+
+    '<label style="font-size:13px">النوع <select id="smsKind" style="margin-inline-start:6px">'+opts+'</select></label>'+
+    '<button id="smsReload" style="cursor:pointer;background:#2563eb;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:13px">تحديث</button>'+
+    '<span style="font-size:12.5px;color:#666">'+rows.length+' رسالة</span></div>'+
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">'+
+    '<thead><tr style="background:#f3f6fb;text-align:right">'+
+    '<th style="padding:8px">التاريخ والوقت</th><th style="padding:8px">المبلغ</th><th style="padding:8px">الرصيد بعدها</th>'+
+    '<th style="padding:8px">رقم المُحوِّل</th><th style="padding:8px">رقم العملية</th><th style="padding:8px">اسم المُحوِّل</th>'+
+    '<th style="padding:8px">النوع</th><th style="padding:8px">المطابقة</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  var f=document.getElementById("smsFrom"), k=document.getElementById("smsKind"), b=document.getElementById("smsReload");
+  if(f) f.onchange=function(){ from=f.value||from; loadSms(); };
+  if(k) k.onchange=function(){ kind=k.value||'all'; loadSms(); };
+  if(b) b.onclick=function(){ loadSms(); };
+ }
+ var nav=document.getElementById("nav");
+ if(nav && !nav.querySelector('[data-s="sms"]')){
+  var btn=document.createElement("button"); btn.setAttribute("data-s","sms"); btn.textContent="رسايل فودافون كاش";
+  nav.appendChild(btn);
+ }
+ if(typeof render==="function"){
+  var _o2=render;
+  render=function(){ _o2.apply(null,arguments); if(state&&state.section==="sms") paintSms(); };
+ }
+ document.addEventListener("click", function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-s="sms"]'):null;
+  if(b){ setTimeout(function(){ loadSms(); },60); }
+ });
+ setInterval(function(){ if(state&&state.section==="sms") loadSms(); }, 30000);
+})();
+</script>
 </body>
+
 
 </html>
