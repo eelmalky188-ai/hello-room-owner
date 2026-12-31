@@ -1666,32 +1666,76 @@ setInterval(function(){
  var SB="https://odevgisxngsbmmaekxgt.supabase.co";
  var KEY="sb_publishable_BJr8H37bZc4XpYun1rZfxw_Micf-D0M";
  var cl=window.supabase.createClient(SB,KEY);
+ var rooms=[], roomId=null, showArch=false, devs=[], busy=false;
+ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+ function onSubs(){ var pt=document.getElementById("pageTitle"); return !!(pt && /الاشتراكات/.test(pt.innerText||"")); }
+ function loadRooms(cb){ cl.rpc("pay_admin_rooms2",{p_limit:200}).then(function(res){ var d=res&&res.data; rooms=(d&&d.rooms)||[]; if(!roomId&&rooms.length) roomId=rooms[0].id; if(cb)cb(); }); }
+ function loadDevs(cb){ if(!roomId){ if(cb)cb(); return; } cl.rpc("pay_admin_room_devices",{p_room:roomId}).then(function(res){ var d=res&&res.data; devs=(d&&d.devices)||[]; if(cb)cb(); }); }
+ function paintList(){
+   var box=document.getElementById("memList"); if(!box) return;
+   var list=devs.filter(function(d){ return showArch || d.status==="active"; });
+   if(!list.length){ box.innerHTML='<div style="color:#777;font-size:12.5px;padding:8px">مفيش أعضاء</div>'; return; }
+   box.innerHTML=list.map(function(d){
+     return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #f0e3e3;padding:7px 0">'+
+       '<div><b>'+esc(d.name||"عضو")+'</b> <span style="font-size:12px;color:'+(d.status==="active"?"#0a7d32":"#999")+'">('+esc(d.status||"-")+')</span></div>'+
+       '<button data-memdel="'+esc(d.device_id)+'" style="cursor:pointer;background:#b91c1c;color:#fff;border:0;padding:6px 12px;border-radius:8px;font-size:12.5px">حذف</button></div>';
+   }).join("");
+ }
+ function paintRooms(){
+   var sel=document.getElementById("memRoom"); if(!sel) return;
+   sel.innerHTML=rooms.map(function(r){ return '<option value="'+esc(r.id)+'"'+(r.id===roomId?' selected':'')+'>'+esc(r.name||"")+' — '+esc(r.home_code||"")+'</option>'; }).join("");
+ }
  function card(){
-   var v=document.getElementById("view"); var pt=document.getElementById("pageTitle");
-   if(!v||!pt) return;
-   if(!/الاشتراكات/.test(pt.innerText||"")){ var o0=document.getElementById("delAccCard"); if(o0&&o0.parentNode) o0.parentNode.removeChild(o0); return; }
-   if(document.getElementById("delAccCard")) return;
-   var d=document.createElement("div"); d.id="delAccCard";
-   d.style.cssText="margin-bottom:14px;border:1px solid #f3c2c2;background:#fff7f7;border-radius:12px;padding:12px";
-   d.innerHTML='<div style="font-weight:700;margin-bottom:6px">حذف حساب نهائيًا بكود الغرفة</div>'+
+   var v=document.getElementById("view");
+   if(!v || !onSubs()){ var o0=document.getElementById("memCard"); if(o0&&o0.parentNode) o0.parentNode.removeChild(o0); return; }
+   if(document.getElementById("memCard")) return;
+   var d=document.createElement("div"); d.id="memCard";
+   d.style.cssText="margin-bottom:14px;border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff";
+   d.innerHTML='<div style="font-weight:700;margin-bottom:8px">أعضاء الغرفة — حذف نهائي</div>'+
+     '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">'+
+     '<select id="memRoom" style="padding:8px;border:1px solid #d5dbe5;border-radius:8px;min-width:220px"></select>'+
+     '<label style="font-size:12.5px"><input type="checkbox" id="memArch"> عرض المؤرشف</label>'+
+     '<span id="memMsg" style="font-size:12.5px;color:#666"></span></div>'+
+     '<div id="memList"></div>';
+   v.insertBefore(d, v.firstChild);
+   paintRooms();
+   loadRooms(function(){ paintRooms(); loadDevs(paintList); });
+   document.getElementById("memRoom").onchange=function(){ roomId=this.value; loadDevs(paintList); };
+   document.getElementById("memArch").onchange=function(){ showArch=this.checked; paintList(); };
+   d.addEventListener("click", function(e){
+     var b=e.target.closest?e.target.closest("[data-memdel]"):null; if(!b||busy) return;
+     var did=b.getAttribute("data-memdel");
+     var nm=(devs.filter(function(x){return x.device_id===did;})[0]||{}).name||"";
+     if(!confirm("حذف العضو "+(nm||"")+" نهائيًا من الغرفة ومن السيرفر؟ مفيش رجعة.")) return;
+     busy=true; var msg=document.getElementById("memMsg"); if(msg) msg.textContent="جاري الحذف…";
+     cl.rpc("delete_member_v1",{p_room:roomId,p_device:did}).then(function(res){
+       busy=false;
+       if(res&&res.error){ if(msg) msg.textContent="خطأ: "+res.error.message; return; }
+       var r=res&&res.data;
+       if(r&&r.ok){ if(msg) msg.textContent="اتمسح ✓ ("+(r.deleted||1)+")"; loadDevs(paintList); }
+       else { if(msg) msg.textContent="مش قادر"; }
+     });
+   });
+   var a=document.createElement("div"); a.id="delAccCard";
+   a.style.cssText="margin-bottom:14px;border:1px solid #f3c2c2;background:#fff7f7;border-radius:12px;padding:12px";
+   a.innerHTML='<div style="font-weight:700;margin-bottom:6px">حذف حساب نهائيًا بكود الغرفة</div>'+
      '<div style="font-size:12.5px;color:#7a4a4a;margin-bottom:8px">اكتب كود الغرفة (زي HR-0006). بيمسح الغرفة وكل حاجة مربوطة بيها، والحساب نفسه من auth.users — الإيميل يبقى فاضي ويتسجل تاني.</div>'+
      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
      '<input id="delAccEmail" type="text" placeholder="HR-0006" style="padding:8px;border:1px solid #d5dbe5;border-radius:8px;min-width:200px;direction:ltr;font-family:monospace">'+
      '<button id="delAccBtn" style="cursor:pointer;background:#b91c1c;color:#fff;border:0;padding:9px 16px;border-radius:8px;font-size:13px">حذف الحساب</button>'+
      '<span id="delAccMsg" style="font-size:12.5px"></span></div>';
-   v.insertBefore(d, v.firstChild);
+   v.insertBefore(a, d);
    document.getElementById("delAccBtn").onclick=function(){
      var rc=(document.getElementById("delAccEmail").value||"").trim();
      var msg=document.getElementById("delAccMsg");
      if(!rc){ msg.textContent="اكتب كود الغرفة"; return; }
      if(!confirm("حذف الغرفة "+rc+" وكل بياناتها، والحساب صاحبها هيتمسح من قاعدة البيانات؟ مفيش رجعة.")) return;
-     var code=prompt("اكتب رمز التأكيد");
-     if(!code) return;
+     var code=prompt("اكتب رمز التأكيد"); if(!code) return;
      msg.textContent="جاري الحذف…";
      cl.rpc("pay_admin_delete_account",{p_code:code,p_room:null,p_room_code:rc,p_email:null}).then(function(res){
        if(res&&res.error){ msg.textContent="خطأ: "+res.error.message; return; }
        var r=res&&res.data;
-       if(r&&r.ok){ msg.textContent="اتمسح ✓ "+(r.deleted_email||rc); }
+       if(r&&r.ok){ msg.textContent="اتمسح ✓ "+(r.deleted_email||rc); loadRooms(function(){ paintRooms(); loadDevs(paintList); }); }
        else { msg.textContent="مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"); }
      });
    };
@@ -1699,6 +1743,7 @@ setInterval(function(){
  setInterval(card, 1500);
 })();
 </script>
+
 
 </body>
 
