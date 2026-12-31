@@ -1392,9 +1392,9 @@
     });
   }
   function deleteRoom(id){
-    if(!confirm("مسح الغرفة "+roomName(id)+" نهائيًا؟ الخطوة دي مالهاش رجعة.")) return;
-    withCode("مسح الغرفة "+roomName(id)+" — اكتب رمز التأكيد", function(code){
-      return rpc("pay_admin_delete_room",{p_room:id,p_code:code});
+    if(!confirm("مسح الغرفة "+roomName(id)+" والحساب نفسه من قاعدة البيانات؟ الإيميل هيبقى فاضي ويتسجل تاني. مفيش رجعة.")) return;
+    withCode("مسح الحساب "+roomName(id)+" — اكتب رمز التأكيد", function(code){
+      return rpc("pay_admin_delete_account",{p_room:id,p_code:code,p_email:null});
     });
   }
   function approveTransfer(id){
@@ -1653,6 +1653,44 @@ setInterval(function(){
   if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")) return;
   kbPage(state.kbOffset||0,state.qKb||"").then(function(res){ if(res&&res.ok){ state.kb=res.kb||[]; state.kbTotal=(res.total!=null?Number(res.total):null); if(typeof render==="function") render(); } }).catch(function(){});
 },10000);
+</script>
+<script>
+(function(){
+ var SB="https://odevgisxngsbmmaekxgt.supabase.co";
+ var KEY="sb_publishable_BJr8H37bZc4XpYun1rZfxw_Micf-D0M";
+ var cl=window.supabase.createClient(SB,KEY);
+ function card(){
+   var v=document.getElementById("view"); var pt=document.getElementById("pageTitle");
+   if(!v||!pt) return;
+   if(!/الاشتراكات/.test(pt.innerText||"")){ var o0=document.getElementById("delAccCard"); if(o0&&o0.parentNode) o0.parentNode.removeChild(o0); return; }
+   if(document.getElementById("delAccCard")) return;
+   var d=document.createElement("div"); d.id="delAccCard";
+   d.style.cssText="margin-bottom:14px;border:1px solid #f3c2c2;background:#fff7f7;border-radius:12px;padding:12px";
+   d.innerHTML='<div style="font-weight:700;margin-bottom:6px">حذف حساب نهائيًا من قاعدة البيانات</div>'+
+     '<div style="font-size:12.5px;color:#7a4a4a;margin-bottom:8px">بيمسح الغرفة وكل حاجة مربوطة بيها، والحساب نفسه من auth.users — الإيميل يبقى فاضي ويتسجل تاني.</div>'+
+     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+     '<input id="delAccEmail" type="email" placeholder="إيميل الحساب" style="padding:8px;border:1px solid #d5dbe5;border-radius:8px;min-width:240px;direction:ltr">'+
+     '<button id="delAccBtn" style="cursor:pointer;background:#b91c1c;color:#fff;border:0;padding:9px 16px;border-radius:8px;font-size:13px">حذف الحساب</button>'+
+     '<span id="delAccMsg" style="font-size:12.5px"></span></div>';
+   v.insertBefore(d, v.firstChild);
+   document.getElementById("delAccBtn").onclick=function(){
+     var em=(document.getElementById("delAccEmail").value||"").trim();
+     var msg=document.getElementById("delAccMsg");
+     if(!em){ msg.textContent="اكتب الإيميل"; return; }
+     if(!confirm("حذف الحساب "+em+" نهائيًا؟ الغرفة وكل بياناتها هتتمسح، والحساب هيتمسح من قاعدة البيانات. مفيش رجعة.")) return;
+     var code=prompt("اكتب رمز التأكيد");
+     if(!code) return;
+     msg.textContent="جاري الحذف…";
+     cl.rpc("pay_admin_delete_account",{p_code:code,p_room:null,p_email:em}).then(function(res){
+       if(res&&res.error){ msg.textContent="خطأ: "+res.error.message; return; }
+       var r=res&&res.data;
+       if(r&&r.ok){ msg.textContent="اتمسح ✓ "+(r.deleted_email||em); }
+       else { msg.textContent="مش قادر: "+((r&&(r.message_ar||r.error))||"خطأ"); }
+     });
+   };
+ }
+ setInterval(card, 1500);
+})();
 </script>
 </body>
 
