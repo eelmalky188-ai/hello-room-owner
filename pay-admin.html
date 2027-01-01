@@ -602,6 +602,12 @@
     if(s==="new") return '<span class="pill rev">مراجعة</span>';
     return '<span class="pill new">'+esc(s||"—")+'</span>';
   }
+  function transActions(t){
+    var s=t.status;
+    if(s==="new"||s==="suspicious"||s==="rejected") return '<button class="btn green" data-tok="'+t.id+'">تأكيد</button>';
+    if(s==="used") return '<button class="btn red" data-tdel="'+t.id+'">حذف</button>';
+    return '';
+  }
   function trRows(list,withActions){
     if(!list.length) return '<tr><td colspan="7" style="text-align:center;color:#6b7a90;padding:18px">مفيش تحويل بالرقم أو الاسم ده</td></tr>';
     return list.map(function(t){
@@ -611,9 +617,9 @@
         '<td>'+esc(t.sender_phone||'—')+'</td>'+
         '<td><b>'+money(t.amount)+'</b></td>'+
         '<td>'+esc(t.room_id?roomName(t.room_id):(t.order_code||'—'))+'</td>'+
-        '<td>'+(t.balance_after==null?'—':money(t.balance_after))+'</td>'+
+        '<td>'+(t.amount==null?'—':money(t.amount))+'</td>'+
         '<td>'+statusPill(t.status)+'</td>'+
-        (withActions?'<td style="white-space:nowrap"><button class="btn green" data-tok="'+t.id+'">تأكيد</button> <button class="btn red" data-tdel="'+t.id+'">حذف</button></td>':'')+
+        (withActions?'<td style="white-space:nowrap">'+transActions(t)+'</td>':'')+
         '</tr>';
     }).join("");
   }
