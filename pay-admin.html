@@ -360,7 +360,7 @@
       if(res[3]) state.plans=res[3].plans||[];
       if(res[4]) state.subs=res[4].rooms||[];
       if(res[5]) state.balance=res[5];
-      if(res[7]&&res[7].ok){ state.wallet=res[7]; }
+      if(res[8]&&res[8].ok){ state.wallet=res[8]; }
       if(res[9]&&res[9].ok){ state.support=res[9].threads||[]; }
       if(res[10]&&res[10].ok){ state.updates=res[10].updates||[]; }
       if(res[11]&&res[11].ok){ state.kb=res[11].kb||[]; state.kbPrompt=res[11].prompt||""; state.kbTotal=(res[11].total!=null?Number(res[11].total):null); }
